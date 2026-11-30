@@ -110,7 +110,14 @@ const Story = (function () {
     const t = people().teacher; t.object3D.position.set(2.7, 0, 3.0); faceEl('teacher', 3.8, 4.4);
     rig().x = 3.8; rig().z = 4.4;
     if (st) { await jump(st); return; }
-    if (Q.get('tut') !== '0') await tutorial();
+    if (Q.get('tut') !== '0') {
+      // sound check + guide voice from the very first screen
+      sfx('ding');
+      UI.say('إرشاد', TUT_INTRO, 60000);
+      await new Promise(res => { let d = false; const fin = () => { if (!d) { d = true; res(); } }; const a = tutVoice('t_intro', fin); if (!a) setTimeout(fin, 6000); else setTimeout(fin, 22000); });
+      UI.clearSay();
+      await tutorial();
+    }
     await scene1();
   }
 
@@ -118,7 +125,14 @@ const Story = (function () {
   const X0 = 40; let tutText = '', helpDone = false, repDone = false;
   function mk(tag, at, pos, size, col, extra) { const e = document.createElement(tag); e.setAttribute('position', pos.join(' ')); if (size) { e.setAttribute('width', size[0]); e.setAttribute('height', size[1]); if (size[2] !== undefined) e.setAttribute('depth', size[2]); }
     e.setAttribute('material', 'color:' + col + '; roughness:0.85'); Object.keys(extra || {}).forEach(k => e.setAttribute(k, extra[k])); at.appendChild(e); return e; }
-  function tutNote(t) { tutText = t; task(t); }
+  const TUT_INTRO = 'أنت أخصائي تكنولوجيا تعليم تحت التدريب. أمامك 45 دقيقة قبل أول حصة، وعليك تجهيز الفصل الذكي مع أ. حسن. تتخذ قراراتك بنفسك وتنفذ الخطوات بيدك. ضع السماعات وارفع الصوت: الحوار مسموع ومكتوب.';
+  let tutAudio = null, tutId = '';
+  function tutVoice(id, onend) {
+    try { if (tutAudio) { tutAudio.onended = null; tutAudio.pause(); } } catch (e) {}
+    tutAudio = null; const u = C.FILES && C.FILES[id]; if (!u) return null;
+    try { const a = new Audio(u); a.volume = (window.__vol == null ? 1 : window.__vol); a.onended = () => { if (onend) onend(); }; a.onerror = () => { if (onend) onend(); }; const pr = a.play(); if (pr && pr.catch) pr.catch(() => { if (onend) onend(); }); tutAudio = a; log('tutorial_voice', { id }); return a; } catch (e) { if (onend) onend(); return null; }
+  }
+  function tutNote(t) { tutText = t; task(t); const n = '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf((t || '')[0])]; tutId = n ? 't_' + n : ''; if (tutId) tutVoice(tutId); }
   async function tutorial() {
     go('tut'); const root = document.createElement('a-entity'); root.id = 'corridor'; $('classroom').parentNode.appendChild(root);
     mk('a-plane', root, [X0, 0, -0.5], [5, 8], '#c9c1af', { rotation: '-90 0 0' }); mk('a-plane', root, [X0, 3.2, -0.5], [5, 8], '#f4f1ea', { rotation: '90 0 0' });
@@ -467,7 +481,7 @@ const Story = (function () {
     walkEnabled(!on && (state === 's1'));
   }
   function help() { helpClicks++; helpDone = true; log('help_click'); UI.say('المهمة', taskText || 'اتخذ القرار المناسب من الخيارات المعروضة.', 6000); }
-  function repeat() { repDone = true; if (state === 'tut') { log('repeat_instruction'); UI.say('المهمة', tutText, 5000); return; } if (speaking || !lastLine) return; log('repeat_line', { target: lastLine }); const ln = C.LINES[lastLine], k = WHOKEY[ln[0]]; speaking = true; UI.line(ln[0], ln[1], { id: lastLine, pos: (() => { try { return Classroom.worldPos(k); } catch (e) { return null; } })() }).then(() => speaking = false); }
+  function repeat() { repDone = true; if (state === 'tut') { log('repeat_instruction'); UI.say('المهمة', tutText, 5000); if (tutId) tutVoice(tutId); return; } if (speaking || !lastLine) return; log('repeat_line', { target: lastLine }); const ln = C.LINES[lastLine], k = WHOKEY[ln[0]]; speaking = true; UI.line(ln[0], ln[1], { id: lastLine, pos: (() => { try { return Classroom.worldPos(k); } catch (e) { return null; } })() }).then(() => speaking = false); }
   document.addEventListener('DOMContentLoaded', () => {
     $('btn-help').onclick = help; $('btn-repeat').onclick = repeat; $('btn-pause').onclick = () => pause(true); $('btn-resume').onclick = () => pause(false);
     $('btn-restart').onclick = () => { if (confirm('إعادة الموقف من البداية؟')) location.reload(); }; $('btn-menu').onclick = () => { if (confirm('العودة إلى القائمة الرئيسة؟ سيُحفظ سجل الجلسة تلقائياً.')) location.reload(); };

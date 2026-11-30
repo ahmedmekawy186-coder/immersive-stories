@@ -5,7 +5,7 @@
 (function () {
   const T = window.THREE; if (!T) return;
   const CFG = {
-    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', who: 'h_', stand: true },
+    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', walk: 'v8/rb/9-walk-h.json?v=1', who: 'h_', stand: true },
     supervisor: { file: 'v8/rb/62-sami2.glb?v=1', who: 's_', stand: false, headLift: -0.4 }
   };
   const actors = [];
@@ -18,19 +18,25 @@
   const VNAMES = ['AA_VI_01_PP', 'AA_VI_02_FF', 'AA_VI_07_SS', 'AA_VI_10_aa', 'AA_VI_11_E', 'AA_VI_12_I', 'AA_VI_13_O', 'AA_VI_14_U'];
   const SMILE = /(ok|calok|safe|end|resok|rok)/, CONCERN = /(bad|rbad|resbad|stop|recheck)/;
 
+  // hide the old placeholder person until the Rocketbox model is ready (no pop-in)
+  function hidePH(el) { if (!el || !el.object3D) return; el.object3D.children.forEach(o => { if (!o.__rbKeep) o.visible = false; }); }
   function build(key, el) {
     const c = CFG[key]; if (!el || !c || el.__rb) return; el.__rb = true;
     const Ld = T.GLTFLoader; if (!Ld) return;
     new Ld().load(c.file, g => {
       const root = g.scene; root.rotation.y = Math.PI;
-      [...el.object3D.children].forEach(o => { o.visible = false; });
+      el.__rbReady = true; hidePH(el);
       el.removeAttribute('v5-person');
-      const grp = new T.Group(); grp.add(root); el.object3D.add(grp);
+      const grp = new T.Group(); grp.__rbKeep = true; grp.add(root); el.object3D.add(grp);
       let sk = null; const sks = []; const bones = {};
       root.traverse(o => { if (o.isSkinnedMesh && o.morphTargetDictionary) { sk = sk || o; sks.push(o); } if (o.isBone) bones[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; } });
       root.updateMatrixWorld(true);
       const mixer = new T.AnimationMixer(root), acts = {};
       g.animations.forEach(a => { acts[a.name] = mixer.clipAction(a); acts[a.name].setLoop(T.LoopRepeat); });
+      if (c.walk) fetch(c.walk).then(r => r.json()).then(j => {
+        const tr = j.tracks.map(t => /quaternion$/.test(t.name) ? new T.QuaternionKeyframeTrack(t.name, t.times, t.values) : new T.VectorKeyframeTrack(t.name, t.times, t.values));
+        acts.walk = mixer.clipAction(new T.AnimationClip('walk', j.duration, tr)); acts.walk.setLoop(T.LoopRepeat);
+      }).catch(e => console.warn('walk clip', e));
       const rest = {};
       Object.keys(bones).forEach(n => { const w = new T.Quaternion(); bones[n].getWorldQuaternion(w); const p = bones[n].parent; const pw = new T.Quaternion(); if (p) p.getWorldQuaternion(pw); rest[n] = { pw, l: bones[n].quaternion.clone() }; });
       const A = {
@@ -153,7 +159,10 @@
         } else want = 'idle';
       } else want = (mine && A.phrase.silent < 0.9) ? 'sittalk' : 'sit';
       if (A.phrase.onset) { A.phrase.onset = false; if (A.cur === want && (want === 'talk' || want === 'talk2')) { A.acts[want].time = 0; } }
-      play(A, want, 0.4);
+      { const pp = A.el.object3D.position; if (A.lp) { const sp = Math.hypot(pp.x - A.lp.x, pp.z - A.lp.z) / Math.max(dt, 0.001); A.spd = (A.spd || 0) * 0.8 + Math.min(sp, 3) * 0.2; } A.lp = { x: pp.x, z: pp.z }; }
+      if (A.c.stand && (A.spd || 0) > 0.12 && A.acts.walk) want = 'walk';
+      play(A, want, 0.3);
+      if (A.cur === 'walk' && A.acts.walk) A.acts.walk.timeScale = clamp((A.spd || 1) / 1.3, 0.6, 1.4);
       if (!window.__paused) A.mixer.update(dt);
       if (!window.__paused) life(A, dt, VE);
     });
@@ -167,7 +176,9 @@
   function boot() {
     const C = (typeof Classroom !== 'undefined') ? Classroom : null; const p = C && C.state && C.state.people;
     if (!p || !p.teacher || !p.supervisor || !p.teacher.object3D.children.length) return setTimeout(boot, 400);
-    setTimeout(() => { build('teacher', p.teacher); build('supervisor', p.supervisor); }, 1500);
+    const t0 = Date.now(), hi = setInterval(() => { [p.teacher, p.supervisor].forEach(e => { if (Date.now() - t0 < 40000 || e.__rbReady) hidePH(e); else e.object3D.children.forEach(o => { o.visible = true; }); }); if (Date.now() - t0 > 41000) clearInterval(hi); }, 150);
+    hidePH(p.teacher); hidePH(p.supervisor);
+    setTimeout(() => { build('teacher', p.teacher); build('supervisor', p.supervisor); }, 300);
     requestAnimationFrame(tick);
   }
   window.addEventListener('load', () => setTimeout(boot, 500));
