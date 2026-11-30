@@ -5,7 +5,7 @@
 (function () {
   const T = window.THREE; if (!T) return;
   const CFG = {
-    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', walk: 'v8/rb/9-walk-h.json?v=1', who: 'h_', stand: true },
+    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', who: 'h_', stand: true },
     supervisor: { file: 'v8/rb/62-sami2.glb?v=1', who: 's_', stand: false, headLift: -0.4 }
   };
   const actors = [];
