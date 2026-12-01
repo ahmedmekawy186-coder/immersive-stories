@@ -38,7 +38,7 @@ const UI = (function () {
       if (window.CONFIG && CONFIG.mobile && o.id && CONFIG.FILES && CONFIG.FILES[o.id] && !muted && !fast() && AudioEngine.hasVoice()) {
         const dur = (CONFIG.VOICE[o.id] || [0, 4])[1] * 1000, ts = performance.now();
         skipFn = () => { AudioEngine.stopVoice(); fin(); };
-        tm = setTimeout(fin, dur + 5000);
+        tm = setTimeout(fin, 65000);
         AudioEngine.playFile(CONFIG.FILES[o.id]).then(() => {
           const e = AudioEngine.fileErr(); if (e) { const st = document.getElementById('status'); if (st && !/voice file/.test(st.textContent)) st.textContent += ' | voice file problem: ' + e; }
           setTimeout(fin, Math.max(0, dur - (performance.now() - ts) - 100));

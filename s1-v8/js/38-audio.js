@@ -182,11 +182,12 @@ const AudioEngine = (function () {
     preload(urls) { urls.reduce((pr, u) => pr.then(() => fetch(u).then(r => r.arrayBuffer()).catch(() => {})), Promise.resolve()); },
     playFile(url) {
       return new Promise(res => {
-        const el = S.el || (S.el = new Audio()); let d = false;
+        try { if (S.el) { S.el.onended = null; S.el.onerror = null; S.el.pause(); } } catch (e) {}
+        const el = new Audio(); S.el = el; S.fileErr = ''; let d = false;   // a fresh element per line, the same way the tutorial voice plays
         const f = () => { if (d) return; d = true; el.onended = null; el.onerror = null; res(); };
         el.onended = f; el.onerror = () => { S.fileErr = 'audio error ' + url; f(); }; S.stopEl = () => { el.pause(); f(); };
-        el.src = url; el.volume = 1; const pr = el.play(); if (pr && pr.catch) pr.catch(e => { S.fileErr = String(e && e.message || e); f(); });
-        setTimeout(f, 30000);
+        el.src = url; el.volume = (window.__vol == null ? 1 : window.__vol); const pr = el.play(); if (pr && pr.catch) pr.catch(e => { S.fileErr = String(e && e.message || e); f(); });
+        setTimeout(f, 60000);
       });
     },
     fileErr: () => S.fileErr || '',
