@@ -5,7 +5,7 @@
 (function () {
   const T = window.THREE; if (!T) return;
   const CFG = {
-    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', who: 'h_', stand: true },
+    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', walk: 'v8/rb/walk-h.json?v=2', extra: 'v8/rb/hassan-sit.json?v=2', who: 'h_', stand: true },
     supervisor: { file: 'v8/rb/62-sami2.glb?v=1', who: 's_', stand: false, headLift: -0.4 }
   };
   const actors = [];
@@ -37,6 +37,9 @@
         const tr = j.tracks.map(t => /quaternion$/.test(t.name) ? new T.QuaternionKeyframeTrack(t.name, t.times, t.values) : new T.VectorKeyframeTrack(t.name, t.times, t.values));
         acts.walk = mixer.clipAction(new T.AnimationClip('walk', j.duration, tr)); acts.walk.setLoop(T.LoopRepeat);
       }).catch(e => console.warn('walk clip', e));
+      if (c.extra) fetch(c.extra).then(r => r.json()).then(jj => { Object.keys(jj).forEach(k => { const j = jj[k];
+        const tr = j.tracks.map(t => /quaternion$/.test(t.name) ? new T.QuaternionKeyframeTrack(t.name, t.times, t.values) : new T.VectorKeyframeTrack(t.name, t.times, t.values));
+        acts[k] = mixer.clipAction(new T.AnimationClip(k, j.duration, tr)); acts[k].setLoop(T.LoopRepeat); }); }).catch(e => console.warn('extra clips', e));
       const rest = {};
       Object.keys(bones).forEach(n => { const w = new T.Quaternion(); bones[n].getWorldQuaternion(w); const p = bones[n].parent; const pw = new T.Quaternion(); if (p) p.getWorldQuaternion(pw); rest[n] = { pw, l: bones[n].quaternion.clone() }; });
       const A = {
@@ -151,16 +154,17 @@
       const mine = VE && String(VE.__id).indexOf(A.c.who) === 0;
       // body: gestures start with each phrase onset, relax in pauses
       let want;
-      if (A.c.stand) {
+      const seated = !A.c.stand || (A.el && A.el.__seated && A.acts.sit);
+      if (!seated) {
         if (mood === 'point') want = 'point';
         else if (mine && (A.phrase.silent < 0.9)) {
           want = A.cur === 'talk' || A.cur === 'talk2' ? A.cur : (A.phrase.alt = !A.phrase.alt) ? 'talk' : 'talk2';
           if (A.phrase.onset && A.cur !== 'point') { want = A.cur === 'talk' ? 'talk2' : 'talk'; }
         } else want = 'idle';
-      } else want = (mine && A.phrase.silent < 0.9) ? 'sittalk' : 'sit';
+      } else want = (mine && A.phrase.silent < 0.9 && A.acts.sittalk) ? 'sittalk' : 'sit';
       if (A.phrase.onset) { A.phrase.onset = false; if (A.cur === want && (want === 'talk' || want === 'talk2')) { A.acts[want].time = 0; } }
       { const pp = A.el.object3D.position; if (A.lp) { const sp = Math.hypot(pp.x - A.lp.x, pp.z - A.lp.z) / Math.max(dt, 0.001); A.spd = (A.spd || 0) * 0.8 + Math.min(sp, 3) * 0.2; } A.lp = { x: pp.x, z: pp.z }; }
-      if (A.c.stand && (A.spd || 0) > 0.12 && A.acts.walk) want = 'walk';
+      if (!seated && (A.spd || 0) > 0.12 && A.acts.walk) want = 'walk';
       play(A, want, 0.3);
       if (A.cur === 'walk' && A.acts.walk) A.acts.walk.timeScale = clamp((A.spd || 1) / 1.3, 0.6, 1.4);
       if (!window.__paused) A.mixer.update(dt);

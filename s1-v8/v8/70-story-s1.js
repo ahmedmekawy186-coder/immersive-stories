@@ -67,6 +67,13 @@ const Story = (function () {
     return new Promise(res => { const p = el.object3D.position, x0 = p.x, z0 = p.z, t0 = performance.now(), d = C.fast ? 1 : ms;
       (function s() { const k = Math.min(1, (performance.now() - t0) / d); p.x = x0 + (x - x0) * k; p.z = z0 + (z - z0) * k; if (k < 1) requestAnimationFrame(s); else res(); })(); });
   }
+  function walkPath(el, pts, speed) {
+    return new Promise(async res => { const p = el.object3D.position; let x = p.x, z = p.z;
+      for (const q of pts) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < 0.02) continue; const ele = 'teacher';
+        faceEl(ele, q[0], q[1]); await wait(250); await moveEl(el, q[0], q[1], d / (speed || 1.2) * 1000); x = q[0]; z = q[1]; }
+      res(); });
+  }
+  function sitDown(who, x, z, faceX, faceZ) { const el = people()[who]; el.object3D.position.set(x, 0, z); faceEl(who, faceX, faceZ); el.__seated = true; }
   function faceEl(who, x, z) { const el = people()[who], p = el.object3D.position; const yaw = Math.atan2(x - p.x, z - p.z) * 180 / Math.PI + 180; Classroom.turn(who, yaw); }
 
   /* ---------- decision runner (spiral branching) ---------- */
@@ -107,7 +114,7 @@ const Story = (function () {
     const tok = ++runToken;
     const st = Q.get('scene'); walkEnabled(false);
     Classroom.Board.draw('off'); Classroom.Board.draw('off', null, 'pc'); S().setClock(7, 15);
-    const t = people().teacher; t.object3D.position.set(2.7, 0, 3.0); faceEl('teacher', 3.8, 4.4);
+    const t = people().teacher; t.object3D.position.set(0.9, 0, 3.95); faceEl('teacher', 0.9, 3.0);
     rig().x = 3.8; rig().z = 4.4;
     if (st) { await jump(st); return; }
     if (Q.get('tut') !== '0') {
@@ -191,7 +198,7 @@ const Story = (function () {
     const dh = mk('a-box', root, [X0, 1.05, -4.4], [1.1, 2.1, 0.2], '#fff', { class: 'interactable', 'data-target': 't-door', 'data-label': 'باب الفصل الذكي', material: 'opacity:0; transparent:true; depthWrite:false' }); Classroom.refreshRaycaster();
     await waitFor(['t-door']); sfx('door'); await whiteout(true); T7(7); log('tutorial_end');
     root.parentNode.removeChild(root); task(''); UI.clearSay(); helpClicks = 0;
-    const T2 = people().teacher; T2.object3D.position.set(2.7, 0, 3.0); faceEl('teacher', 3.8, 4.4); rig().x = 3.8; rig().z = 4.4; reset0(); walkEnabled(false); tutText = ''; Classroom.refreshRaycaster();
+    const T2 = people().teacher; T2.object3D.position.set(0.9, 0, 3.95); faceEl('teacher', 0.9, 3.0); rig().x = 3.8; rig().z = 4.4; reset0(); walkEnabled(false); tutText = ''; Classroom.refreshRaycaster();
     await whiteout(false);
   }
   /* drag an item (mouse/touch) to a goal, or tap it and then tap the goal */
@@ -212,7 +219,7 @@ const Story = (function () {
   }
   async function jump(n) {
     n = +n; const T = people().teacher; T.object3D.position.set(1.0, 0, -3.4);
-    rig().x = 2.6; rig().z = -2.1; S().mark.setAttribute('visible', false);
+    rig().x = 3.5; rig().z = -1.5; S().mark.setAttribute('visible', false);
     S().setClock(7, 15 + n * 3);
     if (n >= 3) await scene3(); else await scene2();
   }
@@ -222,15 +229,15 @@ const Story = (function () {
     sfx('ring', Classroom.worldPos('teacher')); Classroom.setMood('teacher', 'idle'); await wait(2100);
     await L('h_s1b'); Classroom.setMood('teacher', 'talk'); await L('h_s1c');
     task('تقدّم نحو مكتب المعلم (قف على العلامة المضيئة)'); walkEnabled(true);
-    moveEl(people().teacher, 1.7, -1.2, 9000); faceEl('teacher', 2.6, -2.1);
+    walkPath(people().teacher, [[0.9, 3.0], [0.5, 2.6], [0.5, -1.0], [1.7, -1.2]]).then(() => faceEl('teacher', 3.5, -1.5));
     S().mark.setAttribute('visible', true);
-    const near = () => Math.hypot(rig().x - 2.6, rig().z + 2.1) < 0.7;
-    await new Promise(res => { const iv = setInterval(() => { if (near()) { clearInterval(iv); res(); } }, 150); pendingAct = t => { if (t === 'mark') { pendingAct = null; clearInterval(iv); stepTo(2.6, -2.1, 2200).then(res); } }; });
+    const near = () => Math.hypot(rig().x - 3.5, rig().z + 1.5) < 0.7;
+    await new Promise(res => { const iv = setInterval(() => { if (near()) { clearInterval(iv); res(); } }, 150); pendingAct = t => { if (t === 'mark') { pendingAct = null; clearInterval(iv); stepTo(3.5, -2.0, 2200).then(res); } }; });
     pendingAct = null; S().mark.setAttribute('visible', false); walkEnabled(false); log('step_complete', { step: 'reach_desk' });
     await scene2();
   }
   async function scene2() {
-    go('s2'); S().setClock(7, 18); task(''); faceEl('teacher', 2.6, -2.1); Classroom.setMood('teacher', 'idle');
+    go('s2'); S().setClock(7, 18); task(''); faceEl('teacher', 3.5, -1.5); Classroom.setMood('teacher', 'idle');
     glow('strip', true); setTimeout(() => glow('strip', false), 3500);
     const ch = await decide({ id: 'q1', prompt: 'الأجهزة كلها مطفأة، ومفتاح المشترك مضاء، والوقت محدود قبل الحصة الأولى. ما الخطوة الأولى؟',
       opts: [
@@ -247,10 +254,10 @@ const Story = (function () {
 
   /* scene 3: modelling + the four-connection check */
   async function scene3() {
-    go('s3'); S().setClock(7, 20); task('');
+    go('s3'); S().setClock(7, 20); task(''); people().teacher.__seated = false;
     moveEl(people().teacher, 0.9, -3.3, 2500); faceEl('teacher', 0.9, -4.4); Classroom.setMood('teacher', 'point');
     await L('h_model'); Classroom.setMood('teacher', 'note');
-    moveEl(people().teacher, -3.9, 3.3, 9000).then(() => faceEl('teacher', -3.9, 4.4));
+    walkPath(people().teacher, [[0.5, -1.0], [0.5, 2.6], [0, 2.9], [0, 3.3]]).then(() => { sitDown('teacher', 0, 3.3, 0, 5); });
     const spots = {
       strip: { id: 'strip-switch', glow: 'strip', pt: [3.55, 0.9, -4.4], title: 'مشترك الكهرباء ومفتاحه المضاء', good: true },
       proj: { id: 'proj-cable', glow: 'proj', pt: [3.35, 0.65, -4.35], title: 'كابل طاقة جهاز العرض (بين المشترك والمقبس الجداري)', good: false },

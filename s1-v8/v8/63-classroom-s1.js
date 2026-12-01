@@ -3,7 +3,7 @@
 const Classroom = (function () {
   const THREE = AFRAME.THREE;
   const state = { fixtures: [], pointLights: [], screens: [], fans: [], board: null, calTargets: {}, people: {} };
-  const POS = { teacher: [2.6, 0, 3.0], supervisor: [4.5, 0, -1.3], pc: [3.0, 0.9, -3.3], board: [0, 1.6, -4.4] };
+  const POS = { teacher: [0.9, 0, 3.95], supervisor: [4.5, 0, -1.3], pc: [3.0, 0.9, -3.3], board: [0, 1.6, -4.4] };
 
   const MOB = false;   // full quality on every device (phones included); optimisation is done by merging static geometry + adaptive pixel ratio
   function E(parent, tag, attrs) {
@@ -377,10 +377,13 @@ const Classroom = (function () {
       S1.safety = sign(root, 'إرشادات السلامة\n١ أغلق المصدر أولاً\n٢ الكابل التالف يُستبدل\n٣ لا تلمس بيدين مبتلتين', [-2.9, 1.7, -4.455], 0, 0.75, 0.95, '#fff6dc', '#8a1f1f');
       S1.safetyGlow = E(root, 'a-plane', { position: '-2.9 1.7 -4.46', width: 0.9, height: 1.1, material: 'shader:flat; color:#ffd479; transparent:true; opacity:0.0' });
       // back desk for Hassan's report
-      box(root, [-3.9, 0.38, 4.3], [1.4, 0.76, 0.7], '#a9784a'); box(root, [-3.9, 0.78, 4.3], [0.36, 0.02, 0.25], '#2a2a2a'); box(root, [-3.9, 0.9, 4.42], [0.34, 0.22, 0.01], '#1a1a1a');
+      box(root, [0, 0.38, 4.38], [1.4, 0.76, 0.7], '#a9784a'); box(root, [0, 0.78, 4.38], [0.36, 0.02, 0.25], '#2a2a2a'); box(root, [0, 0.9, 4.5], [0.34, 0.22, 0.01], '#1a1a1a');
+      { const hc = E(root, 'a-entity', { position: '0 0 3.8', rotation: '0 180 0' });
+        box(hc, [0, 0.45, 0.08], [0.45, 0.05, 0.45], '#2a3550'); box(hc, [0, 0.72, 0.3], [0.45, 0.5, 0.05], '#2a3550'); box(hc, [0, 0.22, 0.08], [0.05, 0.4, 0.05], '#222'); }
+      E(root, 'a-entity', { position: '3.2 2.7 -2.6', light: 'type:point; color:#fff4dd; intensity:0.9; distance:7' });
       // tutorial corner trigger mark on the floor in front of the teacher desk
-      S1.mark = E(root, 'a-ring', { position: '2.6 0.015 -2.1', rotation: '-90 0 0', 'radius-inner': 0.32, 'radius-outer': 0.4, material: 'shader:flat; color:#ffd479; side:double; transparent:true; opacity:0.95', animation: 'property:scale; from:1 1 1; to:1.15 1.15 1.0; dir:alternate; dur:800; loop:true' });
-      S1.markHit = hit('mark', 'علامة الوقوف', [2.6, 0.08, -2.1], [0.9, 0.16, 0.9]);
+      S1.mark = E(root, 'a-ring', { position: '3.5 0.015 -1.5', rotation: '-90 0 0', 'radius-inner': 0.32, 'radius-outer': 0.4, material: 'shader:flat; color:#ffd479; side:double; transparent:true; opacity:0.95', animation: 'property:scale; from:1 1 1; to:1.15 1.15 1.0; dir:alternate; dur:800; loop:true' });
+      S1.markHit = hit('mark', 'علامة الوقوف', [3.5, 0.08, -1.5], [0.9, 0.16, 0.9]);
     }
     // hit boxes
     const hitStyle = 'opacity:0; transparent:true; depthWrite:false';
