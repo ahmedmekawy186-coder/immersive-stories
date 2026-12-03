@@ -156,7 +156,7 @@
       let want;
       const seated = !A.c.stand || (A.el && A.el.__seated && A.acts.sit);
       if (!seated) {
-        if (mood === 'point') want = 'point';
+        if (false) want = 'point';
         else if (mine && (A.phrase.silent < 0.9)) {
           want = A.cur === 'talk' || A.cur === 'talk2' ? A.cur : (A.phrase.alt = !A.phrase.alt) ? 'talk' : 'talk2';
           if (A.phrase.onset && A.cur !== 'point') { want = A.cur === 'talk' ? 'talk2' : 'talk'; }
@@ -165,6 +165,7 @@
       if (A.phrase.onset) { A.phrase.onset = false; if (A.cur === want && (want === 'talk' || want === 'talk2')) { A.acts[want].time = 0; } }
       { const pp = A.el.object3D.position; if (A.lp) { const sp = Math.hypot(pp.x - A.lp.x, pp.z - A.lp.z) / Math.max(dt, 0.001); A.spd = (A.spd || 0) * 0.8 + Math.min(sp, 3) * 0.2; } A.lp = { x: pp.x, z: pp.z }; }
       if (!seated && (A.spd || 0) > 0.12 && A.acts.walk) want = 'walk';
+      { const sitting = seated && A.c.stand; const tg = sitting ? [-0.4, -0.38] : [0, 0]; A.__ro = A.__ro || [0, 0]; A.__ro[0] += (tg[0] - A.__ro[0]) * Math.min(1, dt * 6); A.__ro[1] += (tg[1] - A.__ro[1]) * Math.min(1, dt * 6); if (A.c.stand) { A.root.position.x = A.__ro[0]; A.root.position.y = A.__ro[1]; } }
       play(A, want, 0.3);
       if (A.cur === 'walk' && A.acts.walk) A.acts.walk.timeScale = clamp((A.spd || 1) / 1.3, 0.6, 1.4);
       if (!window.__paused) A.mixer.update(dt);

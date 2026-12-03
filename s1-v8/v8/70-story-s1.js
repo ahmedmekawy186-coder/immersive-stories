@@ -255,9 +255,9 @@ const Story = (function () {
   /* scene 3: modelling + the four-connection check */
   async function scene3() {
     go('s3'); S().setClock(7, 20); task(''); people().teacher.__seated = false;
-    moveEl(people().teacher, 0.9, -3.3, 2500); faceEl('teacher', 0.9, -4.4); Classroom.setMood('teacher', 'point');
+    walkPath(people().teacher, [[1.0, -1.2], [1.2, -3.0]], 1.2).then(() => faceEl('teacher', 3.4, -4.4)); Classroom.setMood('teacher', 'talk');
     await L('h_model'); Classroom.setMood('teacher', 'note');
-    walkPath(people().teacher, [[0.5, -1.0], [0.5, 2.6], [0, 2.9], [0, 3.3]]).then(() => { sitDown('teacher', 0, 3.3, 0, 5); });
+    walkPath(people().teacher, [[1.2, -2.2], [0.8, -1.0], [0.8, 2.6], [0.8, 3.45]]).then(async () => { await moveEl(people().teacher, 0, 3.45, 700); sitDown('teacher', 0, 3.45, 0, 6); });
     const spots = {
       strip: { id: 'strip-switch', glow: 'strip', pt: [3.55, 0.9, -4.4], title: 'مشترك الكهرباء ومفتاحه المضاء', good: true },
       proj: { id: 'proj-cable', glow: 'proj', pt: [3.35, 0.65, -4.35], title: 'كابل طاقة جهاز العرض (بين المشترك والمقبس الجداري)', good: false },

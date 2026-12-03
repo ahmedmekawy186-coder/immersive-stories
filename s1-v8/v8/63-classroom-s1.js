@@ -329,7 +329,7 @@ const Classroom = (function () {
       [-0.17, -0.05, 0.07, 0.17].forEach(dx => box(root, [3.55 + dx, 0.9, -4.412], [0.06, 0.04, 0.005], '#2a2a2a'));
       S1.sw = boxEl(root, [3.76, 0.9, -4.41], [0.05, 0.04, 0.02], '#d00', { material: 'color:#c80000; emissive:#ff1a1a; emissiveIntensity:1.4' });
       S1.led = E(root, 'a-entity', { position: '3.76 0.93 -4.35', light: 'type:point; color:#ff3030; intensity:0.5; distance:0.6' });
-      S1.swHit = hit('strip-switch', 'مفتاح المشترك', [3.74, 0.9, -4.36], [0.2, 0.14, 0.1]);
+      S1.swHit = hit('strip-switch', 'مفتاح المشترك', [3.55, 0.9, -4.36], [0.7, 0.2, 0.12]);
       // wall socket for the projector cable
       box(root, [3.2, 0.34, -4.41], [0.08, 0.08, 0.012], '#e9e9e4');
       // projector power cable: strip -> wall socket, worn jacket near the strip
@@ -340,7 +340,10 @@ const Classroom = (function () {
         const cu = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.05, 6), new THREE.MeshStandardMaterial({ color: 0xb87333, metalness: 0.7, roughness: 0.4 })); cu.position.set(0.006, 0.0, 0.004); cu.rotation.z = 0.5; S1.worn.object3D.add(cu); }
       S1.wornHit = hit('proj-cable', 'كابل طاقة جهاز العرض', [3.3, 0.65, -4.33], [0.3, 0.45, 0.12]);
       S1.glow = {};
-      const glow = (id, pos, r) => { const g = E(root, 'a-ring', { position: P(pos), 'radius-inner': r, 'radius-outer': r + 0.02, material: 'shader:flat; color:#ffd479; side:double; transparent:true; opacity:0.9', visible: 'false', animation: 'property:scale; from:1 1 1; to:1.25 1.25 1.25; dir:alternate; dur:700; loop:true' }); S1.glow[id] = g; return g; };
+      const glow = (id, pos, r) => { const g = E(root, 'a-entity', { position: P(pos), visible: 'false' });
+        E(g, 'a-ring', { 'radius-inner': r, 'radius-outer': r + 0.045, material: 'shader:flat; color:#ffd479; side:double; transparent:true; opacity:1', animation: 'property:scale; from:1 1 1; to:1.18 1.18 1.18; dir:alternate; dur:650; loop:true; easing:easeInOutSine' });
+        E(g, 'a-circle', { radius: r, position: '0 0 -0.005', material: 'shader:flat; color:#ffd479; side:double; transparent:true; opacity:0.2; depthTest:false', animation: 'property:material.opacity; from:0.08; to:0.3; dir:alternate; dur:650; loop:true' });
+        S1.glow[id] = g; return g; };
       glow('strip', [3.55, 0.9, -4.38], 0.3); glow('proj', [3.3, 0.6, -4.3], 0.3); glow('sig', [4.12, 0.3, -3.18], 0.2); glow('usb', [0.93, 0.9, -4.34], 0.18);
       // projector on the ceiling
       box(root, [0, 3.0, 0.8], [0.38, 0.12, 0.3], '#dcdcd8'); box(root, [0, 3.1, 0.8], [0.05, 0.12, 0.05], '#888'); E(root, 'a-cylinder', { position: '0 2.99 0.62', rotation: '90 0 0', radius: 0.05, height: 0.05, material: 'color:#111' });
@@ -378,7 +381,7 @@ const Classroom = (function () {
       S1.safetyGlow = E(root, 'a-plane', { position: '-2.9 1.7 -4.46', width: 0.9, height: 1.1, material: 'shader:flat; color:#ffd479; transparent:true; opacity:0.0' });
       // back desk for Hassan's report
       box(root, [0, 0.38, 4.38], [1.4, 0.76, 0.7], '#a9784a'); box(root, [0, 0.78, 4.38], [0.36, 0.02, 0.25], '#2a2a2a'); box(root, [0, 0.9, 4.5], [0.34, 0.22, 0.01], '#1a1a1a');
-      { const hc = E(root, 'a-entity', { position: '0 0 3.8', rotation: '0 180 0' });
+      { const hc = E(root, 'a-entity', { position: '0 0 3.53', rotation: '0 180 0' });
         box(hc, [0, 0.45, 0.08], [0.45, 0.05, 0.45], '#2a3550'); box(hc, [0, 0.72, 0.3], [0.45, 0.5, 0.05], '#2a3550'); box(hc, [0, 0.22, 0.08], [0.05, 0.4, 0.05], '#222'); }
       E(root, 'a-entity', { position: '3.2 2.7 -2.6', light: 'type:point; color:#fff4dd; intensity:0.9; distance:7' });
       // tutorial corner trigger mark on the floor in front of the teacher desk
