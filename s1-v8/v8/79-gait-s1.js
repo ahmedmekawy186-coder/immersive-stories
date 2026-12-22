@@ -256,12 +256,25 @@
     const g = A.gait; if (!g || !A.bones.Bip01_L_Thigh) return;
     const c = g.cfg, B = A.bones;
     const fwd = opts.fwd.clone().setY(0).normalize(), right = opts.right.clone().setY(0).normalize();
-    const seatY = (opts.seatY == null ? 0.475 : opts.seatY) + c.seatHip;
+    const seat = opts.seat || null;
+    const seatY = ((seat && seat.top != null) ? seat.top : (opts.seatY == null ? 0.475 : opts.seatY)) + c.seatHip;
     g.seatW = Math.min(1, (g.seatW || 0) + dt * 3);
     A.root.updateMatrixWorld(true);
     const pelV = B['Bip01_Pelvis'].getWorldPosition(V3());
     const err = seatY - pelV.y;
     if (Math.abs(err) > 0.0015) { A.root.position.y += err * Math.min(1, dt * 5); A.root.updateMatrixWorld(true); }
+    // horizontal: put the pelvis over the measured seat centre (world -> entity local)
+    if (seat && seat.x != null) {
+      const ex = seat.x - pelV.x, ez = seat.z - pelV.z;
+      const dist = Math.hypot(ex, ez);
+      if (dist > 0.004) {
+        const bodyQ = A.el.object3D.getWorldQuaternion(QT());
+        const d = new T.Vector3(ex, 0, ez).applyQuaternion(bodyQ.clone().invert());
+        const k = Math.min(1, dt * 6) * Math.min(1, 0.5 / Math.max(dist, 0.001));
+        A.root.position.x += d.x * k; A.root.position.z += d.z * k;
+        A.root.updateMatrixWorld(true);
+      }
+    }
     ['L', 'R'].forEach(s => {
       const th = B['Bip01_' + s + '_Thigh'], ca = B['Bip01_' + s + '_Calf'], ft = B['Bip01_' + s + '_Foot'];
       const saved = [th.quaternion.clone(), ca.quaternion.clone(), ft.quaternion.clone()];

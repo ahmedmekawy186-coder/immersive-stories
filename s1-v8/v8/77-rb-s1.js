@@ -5,8 +5,8 @@
 (function () {
   const T = window.THREE; if (!T) return;
   const CFG = {
-    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', extra: 'v8/rb/hassan-sit.json?v=2', who: 'h_', stand: true },
-    supervisor: { file: 'v8/rb/62-sami2.glb?v=1', who: 's_', stand: false, headLift: -0.4 }
+    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', extra: 'v8/rb/hassan-sit.json?v=2', who: 'h_', stand: true, seat: { x: 0, z: 3.37, top: 0.475 } },
+    supervisor: { file: 'v8/rb/62-sami2.glb?v=1', who: 's_', stand: false, headLift: -0.4, seat: { x: 4.575, z: -1.327, top: 0.475 } }
   };
   const actors = [];
   const R = (a, b) => a + Math.random() * (b - a);
@@ -177,7 +177,7 @@
         const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
         const pos = new T.Vector3(); A.el.object3D.getWorldPosition(pos);
         try {
-          if (seated) window.RBGait.seated(A, dt, { pos, fwd, right, seatY: A.seatY });
+          if (seated) window.RBGait.seated(A, dt, { pos, fwd, right, seat: A.c.seat });
           else window.RBGait.update(A, dt, { speed: A.spd || 0, pos, fwd, right });
         } catch (e) { console.warn('gait', e); }
       }

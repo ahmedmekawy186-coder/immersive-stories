@@ -315,6 +315,13 @@ const Classroom = (function () {
     { const ch = E(root, 'a-entity', { position: P(POS.supervisor), rotation: '0 110 0' });
       box(ch, [0, 0.45, 0.08], [0.45, 0.05, 0.45], '#7b3b2a'); box(ch, [0, 0.72, 0.3], [0.45, 0.5, 0.05], '#7b3b2a'); box(ch, [0, 0.22, 0.08], [0.05, 0.4, 0.05], '#555'); }
 
+    // teacher's chair at the seat spot used by scene 3 (there was none, so he sat on empty floor)
+    { const tc = E(root, 'a-entity', { position: '0 0 3.45', rotation: '0 180 0' });
+      box(tc, [0, 0.45, 0.08], [0.46, 0.06, 0.46], '#2c3e50');
+      box(tc, [0, 0.74, 0.3], [0.46, 0.52, 0.05], '#2c3e50');
+      box(tc, [0, 0.22, 0.08], [0.05, 0.44, 0.05], '#555');
+      box(tc, [0, 0.045, 0.08], [0.44, 0.03, 0.44], '#4a4a4d'); }
+
     // ======== Story 1 props (lab readiness) ========
     { const S1 = state.s1 = { clock: null };
       const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
