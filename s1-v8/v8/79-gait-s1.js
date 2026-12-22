@@ -27,7 +27,9 @@
     pelvisYaw: 0.07,    // pelvis counter-rotation (rad)
     weightIn: 0.16,     // seconds to blend into the gait
     weightOut: 0.22,    // seconds to blend out
-    kneeOut: 0.12       // knee points slightly outward
+    kneeOut: 0.12,      // knee points slightly outward
+    seatHip: 0.045,     // pelvis bone above the chair seat surface
+    seatReach: 0.40     // ankle distance in front of the hip while seated
   };
 
   function boneOf(A, n) { return A.bones[n]; }
@@ -118,6 +120,7 @@
     const rate = 1 / (moving ? c.weightIn : c.weightOut);
     g.w += clamp(target - g.w, -rate * dt, rate * dt);
     const seatedNow = !!A.el.__seated || A.c.stand === false;
+    if (!seatedNow) g.seatW = 0;
     if (g.w <= 0 && !moving) { g.w = 0; g.feet.L.state = 'plant'; g.feet.R.state = 'plant'; if (!seatedNow) groundClamp(A); return; }
 
     const stepLen = clamp(speed / c.cadence, c.minStep, c.maxStep);
@@ -247,5 +250,56 @@
     b.updateMatrixWorld(true);
   }
 
-  window.RBGait = { attach, update, groundClamp, DEF };
+
+  /* seated pose: pelvis on the chair seat, both shoes on the floor in front of the chair */
+  function seated(A, dt, opts) {
+    const g = A.gait; if (!g || !A.bones.Bip01_L_Thigh) return;
+    const c = g.cfg, B = A.bones;
+    const fwd = opts.fwd.clone().setY(0).normalize(), right = opts.right.clone().setY(0).normalize();
+    const seatY = (opts.seatY == null ? 0.475 : opts.seatY) + c.seatHip;
+    g.seatW = Math.min(1, (g.seatW || 0) + dt * 3);
+    A.root.updateMatrixWorld(true);
+    const pelV = B['Bip01_Pelvis'].getWorldPosition(V3());
+    const err = seatY - pelV.y;
+    if (Math.abs(err) > 0.0015) { A.root.position.y += err * Math.min(1, dt * 5); A.root.updateMatrixWorld(true); }
+    ['L', 'R'].forEach(s => {
+      const th = B['Bip01_' + s + '_Thigh'], ca = B['Bip01_' + s + '_Calf'], ft = B['Bip01_' + s + '_Foot'];
+      const saved = [th.quaternion.clone(), ca.quaternion.clone(), ft.quaternion.clone()];
+      const hip = th.getWorldPosition(V3());
+      const ankle = hip.clone().addScaledVector(fwd, c.seatReach).addScaledVector(right, s === 'L' ? -0.06 : 0.06);
+      ankle.y = g.ankleH;
+      const rel0 = ankle.clone().sub(hip), horiz = Math.hypot(rel0.x, rel0.z);
+      const maxHoriz = Math.sqrt(Math.max(0.0004, Math.pow(g.L[s].thigh + g.L[s].calf - 0.02, 2) - rel0.y * rel0.y));
+      if (horiz > maxHoriz && horiz > 1e-6) { const k = maxHoriz / horiz; ankle.x = hip.x + rel0.x * k; ankle.z = hip.z + rel0.z * k; }
+      const d = hip.distanceTo(ankle), l1 = g.L[s].thigh, l2 = g.L[s].calf;
+      const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.004);
+      const dir = ankle.clone().sub(hip).normalize();
+      const side = right.clone().multiplyScalar(s === 'L' ? 1 : -1);
+      let axis = new T.Vector3().crossVectors(dir, side); if (axis.lengthSq() < 1e-6) axis.set(0, 0, 1); axis.normalize();
+      const perp = new T.Vector3().crossVectors(axis, dir).normalize(); if (perp.dot(fwd) < 0) perp.negate();
+      const cosT = clamp((l1 * l1 + dc * dc - l2 * l2) / (2 * l1 * dc), -1, 1);
+      const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+      const thighDir = dir.clone().multiplyScalar(cosT).add(perp.clone().multiplyScalar(sinT)).normalize();
+      const ankle2 = hip.clone().add(dir.clone().multiplyScalar(dc));
+      const knee = hip.clone().add(thighDir.clone().multiplyScalar(l1));
+      aim(A, th, ca, thighDir);
+      aim(A, ca, ft, ankle2.clone().sub(knee).normalize());
+      const bodyQ = A.el.object3D.getWorldQuaternion(QT());
+      setWorldQuat(ft, bodyQ.clone().multiply(g.qFlat[s]));
+      const solved = [th.quaternion.clone(), ca.quaternion.clone(), ft.quaternion.clone()];
+      [th, ca, ft].forEach((b, i) => { b.quaternion.copy(saved[i].clone().slerp(solved[i], g.seatW)); b.updateMatrixWorld(true); });
+    });
+    A.root.updateMatrixWorld(true);
+  }
+
+  /* lowest shoe vertex in world space, for measurement */
+  function soleY(A) {
+    const g = A.gait; if (!g || !g.footVerts || !A.sk) return null;
+    A.root.updateMatrixWorld(true);
+    const v = V3(), pos = A.sk.geometry.attributes.position; let minY = 1e9;
+    for (let k = 0; k < g.footVerts.length; k++) { v.fromBufferAttribute(pos, g.footVerts[k]); A.sk.applyBoneTransform(g.footVerts[k], v); A.sk.localToWorld(v); if (v.y < minY) minY = v.y; }
+    return minY;
+  }
+
+  window.RBGait = { attach, update, seated, groundClamp, soleY, DEF };
 })();

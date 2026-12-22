@@ -176,7 +176,10 @@
         const fwd = new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
         const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
         const pos = new T.Vector3(); A.el.object3D.getWorldPosition(pos);
-        try { window.RBGait.update(A, dt, { speed: A.spd || 0, pos, fwd, right }); } catch (e) { console.warn('gait', e); }
+        try {
+          if (seated) window.RBGait.seated(A, dt, { pos, fwd, right, seatY: A.seatY });
+          else window.RBGait.update(A, dt, { speed: A.spd || 0, pos, fwd, right });
+        } catch (e) { console.warn('gait', e); }
       }
     });
   }
