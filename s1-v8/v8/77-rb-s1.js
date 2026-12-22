@@ -5,7 +5,7 @@
 (function () {
   const T = window.THREE; if (!T) return;
   const CFG = {
-    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', walk: 'v8/rb/walk-h.json?v=2', extra: 'v8/rb/hassan-sit.json?v=2', who: 'h_', stand: true },
+    teacher: { file: 'v8/rb/61-hassan2.glb?v=1', extra: 'v8/rb/hassan-sit.json?v=2', who: 'h_', stand: true },
     supervisor: { file: 'v8/rb/62-sami2.glb?v=1', who: 's_', stand: false, headLift: -0.4 }
   };
   const actors = [];
@@ -49,6 +49,8 @@
       };
       A.setM = (n, v) => { sks.forEach(m => { const i = m.morphTargetDictionary[n]; if (i !== undefined) m.morphTargetInfluences[i] = v; }); };
       play(A, c.stand ? 'idle' : 'sit', 0);
+      A.mixer.update(0); root.updateMatrixWorld(true);
+      try { if (window.RBGait) window.RBGait.attach(A); } catch (e) { console.warn('gait attach', e); }
       actors.push(A); window.__rb = actors;
     }, undefined, e => console.warn('rb load', key, e));
   }
@@ -163,13 +165,19 @@
         } else want = 'idle';
       } else want = (mine && A.phrase.silent < 0.9 && A.acts.sittalk) ? 'sittalk' : 'sit';
       if (A.phrase.onset) { A.phrase.onset = false; if (A.cur === want && (want === 'talk' || want === 'talk2')) { A.acts[want].time = 0; } }
-      { const pp = A.el.object3D.position; if (A.lp) { const sp = Math.hypot(pp.x - A.lp.x, pp.z - A.lp.z) / Math.max(dt, 0.001); A.spd = (A.spd || 0) * 0.8 + Math.min(sp, 3) * 0.2; } A.lp = { x: pp.x, z: pp.z }; }
-      if (!seated && (A.spd || 0) > 0.12 && A.acts.walk) want = 'walk';
+      { const pp = A.el.object3D.position; if (A.lp) { const sp = Math.hypot(pp.x - A.lp.x, pp.z - A.lp.z) / Math.max(dt, 0.001); A.spd = (A.spd || 0) * 0.75 + Math.min(sp, 3) * 0.25; } A.lp = { x: pp.x, z: pp.z }; }
       { const sitting = seated && A.c.stand; const tg = sitting ? [-0.4, -0.38] : [0, 0]; A.__ro = A.__ro || [0, 0]; A.__ro[0] += (tg[0] - A.__ro[0]) * Math.min(1, dt * 6); A.__ro[1] += (tg[1] - A.__ro[1]) * Math.min(1, dt * 6); if (A.c.stand) { A.root.position.x = A.__ro[0]; A.root.position.y = A.__ro[1]; } }
       play(A, want, 0.3);
-      if (A.cur === 'walk' && A.acts.walk) A.acts.walk.timeScale = clamp((A.spd || 1) / 1.3, 0.6, 1.4);
       if (!window.__paused) A.mixer.update(dt);
       if (!window.__paused) life(A, dt, VE);
+      // planted-foot gait: replaces the broken retargeted walk clip, keeps the soles on the floor
+      if (window.RBGait && A.gait && !window.__paused) {
+        const yaw = A.el.object3D.rotation.y;
+        const fwd = new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const pos = new T.Vector3(); A.el.object3D.getWorldPosition(pos);
+        try { window.RBGait.update(A, dt, { speed: A.spd || 0, pos, fwd, right }); } catch (e) { console.warn('gait', e); }
+      }
     });
   }
   window.__rbStep = step;
