@@ -285,7 +285,9 @@
       const pel = B['Bip01_Pelvis'].getWorldPosition(V3()), nk = B['Bip01_Neck'].getWorldPosition(V3());
       const axis = nk.clone().sub(pel).normalize();
       const q = QT().setFromUnitVectors(axis, new T.Vector3(0, 1, 0));
-      const upright = QT().slerp(q, 0.75 * g.seatW);
+      // then lean the whole torso back a few degrees so the back rests on the backrest
+      const lean = QT().setFromAxisAngle(right, 0.07);
+      const upright = lean.multiply(q).slerp(QT().identity(), 1 - g.seatW);
       addLocal(B['Bip01_Spine'], upright);
       A.root.updateMatrixWorld(true);
     }
@@ -293,10 +295,15 @@
     // ---- legs: thigh horizontal forward, shin vertical, foot flat
     const solveLegs = (ankleY) => ['L', 'R'].forEach(s2 => {
       const th = B['Bip01_' + s2 + '_Thigh'], ca = B['Bip01_' + s2 + '_Calf'], ft = B['Bip01_' + s2 + '_Foot'];
+      const sideSign = (s2 === 'L') ? -1 : 1;
       const saved = [th.quaternion.clone(), ca.quaternion.clone(), ft.quaternion.clone()];
       const hip = th.getWorldPosition(V3());
-      const knee = hip.clone().addScaledVector(fwd, g.L[s2].thigh);
-      knee.y = ankleY + g.L[s2].calf;                                 // shin exactly vertical, foot on the floor
+      // knee a little wider than the hip (knees apart, feet under them), thigh length kept exact
+      const kneeY = ankleY + g.L[s2].calf;                            // shin exactly vertical
+      const dy = hip.y - kneeY;
+      const h = Math.sqrt(Math.max(0.04, g.L[s2].thigh * g.L[s2].thigh - dy * dy));
+      const kdir = fwd.clone().addScaledVector(right, sideSign * 0.16).normalize();
+      const knee = hip.clone().addScaledVector(kdir, h); knee.y = kneeY;
       const ankle = knee.clone(); ankle.y = ankleY;
       aim(A, th, ca, knee.clone().sub(hip).normalize());
       aim(A, ca, ft, ankle.clone().sub(knee).normalize());
@@ -319,12 +326,12 @@
       const sideSign = (s2 === 'L') ? -1 : 1;   // +right axis is the body's right; the L hand lies toward -right
       // wrist target: on top of the thigh, a little forward of the hip
       const wrist = new T.Vector3().copy(pelV).setY(pelV.y + 0.055)
-        .addScaledVector(fwd, 0.24).addScaledVector(right, sideSign * 0.12);
+        .addScaledVector(fwd, 0.27).addScaledVector(right, sideSign * 0.13);
       const l1 = g.L[s2].armUp, l2 = g.L[s2].armLo;
       const d = sh.distanceTo(wrist);
       const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.006);
       const dir = wrist.clone().sub(sh).normalize();
-      const hint = right.clone().multiplyScalar(sideSign * 1.3).addScaledVector(fwd, -0.35).normalize();
+      const hint = right.clone().multiplyScalar(sideSign * 1.4).addScaledVector(fwd, -0.05).normalize();
       let ax = new T.Vector3().crossVectors(dir, hint); if (ax.lengthSq() < 1e-6) ax.set(0, 0, 1); ax.normalize();
       const perp = new T.Vector3().crossVectors(ax, dir).normalize();
       if (perp.dot(hint) < 0) perp.negate();
