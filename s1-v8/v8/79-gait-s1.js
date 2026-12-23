@@ -28,7 +28,7 @@
     weightIn: 0.16,     // seconds to blend into the gait
     weightOut: 0.22,    // seconds to blend out
     kneeOut: 0.12,      // knee points slightly outward
-    seatHip: 0.045,     // pelvis bone above the chair seat surface
+    seatHip: 0.032,     // pelvis bone above the chair seat surface
     seatReach: 0.40     // ankle distance in front of the hip while seated
   };
 
@@ -67,6 +67,8 @@
       const th = B['Bip01_' + s + '_Thigh'], ca = B['Bip01_' + s + '_Calf'], ft = B['Bip01_' + s + '_Foot'];
       g.L[s] = { thigh: th.getWorldPosition(V3()).distanceTo(ca.getWorldPosition(V3())),
         calf: ca.getWorldPosition(V3()).distanceTo(ft.getWorldPosition(V3())) };
+      const ua = B['Bip01_' + s + '_UpperArm'], fa = B['Bip01_' + s + '_Forearm'], hd = B['Bip01_' + s + '_Hand'];
+      if (ua && fa && hd) { g.L[s].armUp = ua.getWorldPosition(V3()).distanceTo(fa.getWorldPosition(V3())); g.L[s].armLo = fa.getWorldPosition(V3()).distanceTo(hd.getWorldPosition(V3())); }
       const bodyQ = A.el.object3D.getWorldQuaternion(QT());
       g.qFlat[s] = bodyQ.clone().invert().multiply(ft.getWorldQuaternion(QT()));
       const fp = ft.getWorldPosition(V3());
@@ -251,56 +253,90 @@
   }
 
 
-  /* seated pose: pelvis on the chair seat, both shoes on the floor in front of the chair */
+  /* seated pose: built with IK from the chair, not from the baked sit clip.
+     hips on the seat, thighs horizontal and parallel, shins vertical, feet flat and forward,
+     torso upright, hands resting on the thighs. */
   function seated(A, dt, opts) {
     const g = A.gait; if (!g || !A.bones.Bip01_L_Thigh) return;
     const c = g.cfg, B = A.bones;
     const fwd = opts.fwd.clone().setY(0).normalize(), right = opts.right.clone().setY(0).normalize();
     const seat = opts.seat || null;
-    const seatY = ((seat && seat.top != null) ? seat.top : (opts.seatY == null ? 0.475 : opts.seatY)) + c.seatHip;
-    g.seatW = Math.min(1, (g.seatW || 0) + dt * 3);
+    const seatTop = (seat && seat.top != null) ? seat.top : 0.475;
+    const pelTarget = seatTop + c.seatHip;         // pelvis bone just above the seat surface
+    g.seatW = Math.min(1, (g.seatW || 0) + Math.max(dt, 0.05) * 3);   // dt floor: settles even at low frame rates
     A.root.updateMatrixWorld(true);
+
+    // ---- hips over the seat centre, at seat height
     const pelV = B['Bip01_Pelvis'].getWorldPosition(V3());
-    const err = seatY - pelV.y;
-    if (Math.abs(err) > 0.0015) { A.root.position.y += err * Math.min(1, dt * 5); A.root.updateMatrixWorld(true); }
-    // horizontal: put the pelvis over the measured seat centre (world -> entity local)
+    const dy = pelTarget - pelV.y;
+    if (Math.abs(dy) > 0.0015) { A.root.position.y += dy; A.root.updateMatrixWorld(true); }
     if (seat && seat.x != null) {
-      const ex = seat.x - pelV.x, ez = seat.z - pelV.z;
-      const dist = Math.hypot(ex, ez);
+      const ex = seat.x - pelV.x, ez = seat.z - pelV.z, dist = Math.hypot(ex, ez);
       if (dist > 0.004) {
         const bodyQ = A.el.object3D.getWorldQuaternion(QT());
         const d = new T.Vector3(ex, 0, ez).applyQuaternion(bodyQ.clone().invert());
-        const k = Math.min(1, dt * 6) * Math.min(1, 0.5 / Math.max(dist, 0.001));
-        A.root.position.x += d.x * k; A.root.position.z += d.z * k;
+        A.root.position.x += d.x; A.root.position.z += d.z;
         A.root.updateMatrixWorld(true);
       }
     }
-    ['L', 'R'].forEach(s => {
-      const th = B['Bip01_' + s + '_Thigh'], ca = B['Bip01_' + s + '_Calf'], ft = B['Bip01_' + s + '_Foot'];
+
+    // ---- torso upright: bring the pelvis->neck axis back to vertical
+    {
+      const pel = B['Bip01_Pelvis'].getWorldPosition(V3()), nk = B['Bip01_Neck'].getWorldPosition(V3());
+      const axis = nk.clone().sub(pel).normalize();
+      const q = QT().setFromUnitVectors(axis, new T.Vector3(0, 1, 0));
+      const upright = QT().slerp(q, 0.75 * g.seatW);
+      addLocal(B['Bip01_Spine'], upright);
+      A.root.updateMatrixWorld(true);
+    }
+
+    // ---- legs: thigh horizontal forward, shin vertical, foot flat
+    const solveLegs = (ankleY) => ['L', 'R'].forEach(s2 => {
+      const th = B['Bip01_' + s2 + '_Thigh'], ca = B['Bip01_' + s2 + '_Calf'], ft = B['Bip01_' + s2 + '_Foot'];
       const saved = [th.quaternion.clone(), ca.quaternion.clone(), ft.quaternion.clone()];
       const hip = th.getWorldPosition(V3());
-      const ankle = hip.clone().addScaledVector(fwd, c.seatReach).addScaledVector(right, s === 'L' ? -0.06 : 0.06);
-      ankle.y = g.ankleH;
-      const rel0 = ankle.clone().sub(hip), horiz = Math.hypot(rel0.x, rel0.z);
-      const maxHoriz = Math.sqrt(Math.max(0.0004, Math.pow(g.L[s].thigh + g.L[s].calf - 0.02, 2) - rel0.y * rel0.y));
-      if (horiz > maxHoriz && horiz > 1e-6) { const k = maxHoriz / horiz; ankle.x = hip.x + rel0.x * k; ankle.z = hip.z + rel0.z * k; }
-      const d = hip.distanceTo(ankle), l1 = g.L[s].thigh, l2 = g.L[s].calf;
-      const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.004);
-      const dir = ankle.clone().sub(hip).normalize();
-      const side = right.clone().multiplyScalar(s === 'L' ? 1 : -1);
-      let axis = new T.Vector3().crossVectors(dir, side); if (axis.lengthSq() < 1e-6) axis.set(0, 0, 1); axis.normalize();
-      const perp = new T.Vector3().crossVectors(axis, dir).normalize(); if (perp.dot(fwd) < 0) perp.negate();
-      const cosT = clamp((l1 * l1 + dc * dc - l2 * l2) / (2 * l1 * dc), -1, 1);
-      const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
-      const thighDir = dir.clone().multiplyScalar(cosT).add(perp.clone().multiplyScalar(sinT)).normalize();
-      const ankle2 = hip.clone().add(dir.clone().multiplyScalar(dc));
-      const knee = hip.clone().add(thighDir.clone().multiplyScalar(l1));
-      aim(A, th, ca, thighDir);
-      aim(A, ca, ft, ankle2.clone().sub(knee).normalize());
+      const knee = hip.clone().addScaledVector(fwd, g.L[s2].thigh);
+      knee.y = ankleY + g.L[s2].calf;                                 // shin exactly vertical, foot on the floor
+      const ankle = knee.clone(); ankle.y = ankleY;
+      aim(A, th, ca, knee.clone().sub(hip).normalize());
+      aim(A, ca, ft, ankle.clone().sub(knee).normalize());
       const bodyQ = A.el.object3D.getWorldQuaternion(QT());
-      setWorldQuat(ft, bodyQ.clone().multiply(g.qFlat[s]));
+      setWorldQuat(ft, bodyQ.clone().multiply(g.qFlat[s2]));
       const solved = [th.quaternion.clone(), ca.quaternion.clone(), ft.quaternion.clone()];
       [th, ca, ft].forEach((b, i) => { b.quaternion.copy(saved[i].clone().slerp(solved[i], g.seatW)); b.updateMatrixWorld(true); });
+    });
+    // ankle height above the floor for a flat foot: 0.109 m, measured from the shoe geometry of
+    // both Rocketbox models (the attach-time probe value is pose-dependent, so the seated pose
+    // uses the measured constant; the frame report shows the resulting sole).
+    solveLegs(0.109);
+
+    // ---- arms: hands resting on the thighs, elbows out and slightly back
+    ['L', 'R'].forEach(s2 => {
+      const ua = B['Bip01_' + s2 + '_UpperArm'], fa = B['Bip01_' + s2 + '_Forearm'], hd = B['Bip01_' + s2 + '_Hand'];
+      if (!ua || !fa || !hd || !g.L[s2].armUp) return;
+      const saved = [ua.quaternion.clone(), fa.quaternion.clone(), hd.quaternion.clone()];
+      const sh = ua.getWorldPosition(V3());
+      const sideSign = (s2 === 'L') ? -1 : 1;   // +right axis is the body's right; the L hand lies toward -right
+      // wrist target: on top of the thigh, a little forward of the hip
+      const wrist = new T.Vector3().copy(pelV).setY(pelV.y + 0.055)
+        .addScaledVector(fwd, 0.24).addScaledVector(right, sideSign * 0.12);
+      const l1 = g.L[s2].armUp, l2 = g.L[s2].armLo;
+      const d = sh.distanceTo(wrist);
+      const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.006);
+      const dir = wrist.clone().sub(sh).normalize();
+      const hint = right.clone().multiplyScalar(sideSign * 1.3).addScaledVector(fwd, -0.35).normalize();
+      let ax = new T.Vector3().crossVectors(dir, hint); if (ax.lengthSq() < 1e-6) ax.set(0, 0, 1); ax.normalize();
+      const perp = new T.Vector3().crossVectors(ax, dir).normalize();
+      if (perp.dot(hint) < 0) perp.negate();
+      const cosT = clamp((l1 * l1 + dc * dc - l2 * l2) / (2 * l1 * dc), -1, 1);
+      const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+      const upDir = dir.clone().multiplyScalar(cosT).add(perp.clone().multiplyScalar(sinT)).normalize();
+      const elbow = sh.clone().addScaledVector(upDir, l1);
+      const wr2 = sh.clone().addScaledVector(dir, dc);
+      aim(A, ua, fa, upDir);
+      aim(A, fa, hd, wr2.clone().sub(elbow).normalize());
+      const solved = [ua.quaternion.clone(), fa.quaternion.clone(), hd.quaternion.clone()];
+      [ua, fa, hd].forEach((b, i) => { b.quaternion.copy(saved[i].clone().slerp(solved[i], g.seatW)); b.updateMatrixWorld(true); });
     });
     A.root.updateMatrixWorld(true);
   }
