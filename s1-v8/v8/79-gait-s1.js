@@ -35,6 +35,7 @@
   function boneOf(A, n) { return A.bones[n]; }
 
   // rotate bone `b` so the direction to its child matches `dir` (world space)
+  let palmOffRef = null;   // palm-to-bone offset of the approved (teacher) hand mesh
   function aim(A, b, child, dir, out) {
     const p = b.getWorldPosition(V3()), c = child.getWorldPosition(V3());
     const cur = c.sub(p).normalize();
@@ -86,7 +87,7 @@
           const nm = ['Bip01_' + s + '_Finger' + k, 'Bip01_' + s + '_Finger' + k + '1', 'Bip01_' + s + '_Finger' + k + '2'].filter(n => B[n]);
           if (!nm.length) continue;
           chains.push({ thumb: k === 0, b: nm.map(n => B[n]), q0: nm.map(n => B[n].quaternion.clone()),
-            theta: (k === 0 ? [0.10, 0.16, 0.12] : [0.26, 0.40, 0.20]) });
+            theta: (k === 0 ? [0.06, 0.10, 0.08] : [0.10, 0.16, 0.10]) });
         }
         g.fingerChains = g.fingerChains || {};
         g.fingerChains[s] = chains;
@@ -97,6 +98,52 @@
           fOnly.forEach(n => acc.add(B[n].getWorldPosition(V3())));
           acc.multiplyScalar(1 / fOnly.length).sub(hdB.getWorldPosition(V3()));
           if (acc.lengthSq() > 1e-8) g.handRest[s].fingers = acc.normalize();
+        }
+        // palm axis measured from this model's own bones: finger direction crossed with index->pinky across the knuckles
+        const iT = B['Bip01_' + s + '_Finger12'], pT = B['Bip01_' + s + '_Finger42'];
+        const mB = B['Bip01_' + s + '_Finger2'], mT = B['Bip01_' + s + '_Finger22'];
+        if (iT && pT && mB && mT) {
+          const fdir = mT.getWorldPosition(V3()).sub(mB.getWorldPosition(V3())).normalize();
+          const across = pT.getWorldPosition(V3()).sub(iT.getWorldPosition(V3())).normalize();
+          const pn = new T.Vector3().crossVectors(fdir, across).normalize();
+          const inward = A.el.object3D.getWorldPosition(V3()).sub(hdB.getWorldPosition(V3())); inward.y = 0;
+          if (inward.lengthSq() > 1e-6 && pn.dot(inward.normalize()) < 0) pn.negate();
+          g.handRest[s].palmN = pn.clone();
+          // palm thickness for this model: how far the palm surface sits from the hand bone along the palm axis
+          if (A.sk && A.sk.geometry && A.sk.skeleton) {
+            const geo = A.sk.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+            const hIdx = A.sk.skeleton.bones.findIndex(b => b.name === 'Bip01_' + s + '_Hand');
+            if (hIdx >= 0) {
+              const hp = hdB.getWorldPosition(V3());
+              let pt = 0, nv = 0; const vv = V3();
+              for (let i = 0; i < pos.count; i++) {
+                let best = 0, bi = -1;
+                for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > best) { best = w; bi = si.getComponent(i, k); } }
+                if (bi !== hIdx) continue;
+                vv.fromBufferAttribute(pos, i); A.sk.applyBoneTransform(i, vv); A.sk.localToWorld(vv);
+                const d = vv.sub(hp).dot(pn);
+                if (d > pt) pt = d;
+                nv++;
+              }
+              if (nv) {
+                g.handRest[s].palmThick = pt;
+                const ds = [];
+                for (let i = 0; i < pos.count; i++) {
+                  let best = 0, bi = -1;
+                  for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > best) { best = w; bi = si.getComponent(i, k); } }
+                  if (bi !== hIdx) continue;
+                  vv.fromBufferAttribute(pos, i); A.sk.applyBoneTransform(i, vv); A.sk.localToWorld(vv);
+                  ds.push(vv.sub(hp).dot(pn));
+                }
+                ds.sort((a, b) => a - b);
+                const p90 = ds[Math.floor(ds.length * 0.9)] || 0;
+                g.palmOff = g.palmOff || {};
+                g.palmOff[s] = p90;
+                if (A.key === 'teacher' && palmOffRef === null) palmOffRef = p90;
+                console.log('PALMOFF', A.key, s, +p90.toFixed(3), 'nv', nv);
+              }
+            }
+          }
         }
       }
     });
@@ -371,6 +418,7 @@
       const saved = [ua.quaternion.clone(), fa.quaternion.clone(), hd.quaternion.clone()];
       const sh = ua.getWorldPosition(V3());
       const sideSign = (s2 === 'L') ? -1 : 1;   // +right axis is the body's right; the L hand lies toward -right
+      const desk = (A.key === 'supervisor');    // Sami sits at a desk: forearms rest on its edge
       // wrist target: on top of the thigh, a little forward of the hip
       const thY = B['Bip01_' + s2 + '_Thigh'].getWorldPosition(new T.Vector3()).y;
       const surf = thY + 0.078;   // trouser surface above the thigh bone (measured on both models)
@@ -379,14 +427,24 @@
       const caB = B['Bip01_' + s2 + '_Calf'].getWorldPosition(new T.Vector3());
       const thMid = thB.clone().lerp(caB, 0.42);
       const outW = new T.Vector3(thMid.x - pelV.x, 0, thMid.z - pelV.z);
-      if (outW.lengthSq() > 1e-6) thMid.add(outW.normalize().multiplyScalar(0.014));
+      if (outW.lengthSq() > 1e-6) thMid.add(outW.normalize().multiplyScalar(0.040));
       const drop = (g.handDrop && g.handDrop[s2]) || 0;
-      const wrist = new T.Vector3(thMid.x, surf + 0.018 + drop, thMid.z);
+      const pThick = (g.handRest[s2] && g.handRest[s2].palmThick) || 0.010;
+      const myOff = (g.palmOff && g.palmOff[s2]) || 0;
+      const corr = (A.key !== 'teacher' && palmOffRef !== null && myOff > palmOffRef) ? -(myOff - palmOffRef) : 0;
+      let wrist = new T.Vector3(thMid.x, surf + pThick - 0.014 + corr + drop, thMid.z);
+      if (desk) {
+        wrist = pelV.clone().addScaledVector(fwd, 0.355).addScaledVector(right, sideSign * 0.175);
+        wrist.y = 0.818;
+      }
       const l1 = g.L[s2].armUp, l2 = g.L[s2].armLo;
       const d = sh.distanceTo(wrist);
       const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.006);
       const dir = wrist.clone().sub(sh).normalize();
-      const hint = right.clone().multiplyScalar(sideSign * 1.4).addScaledVector(fwd, -0.05).normalize();
+      // desk pose: the elbow drops so the forearm lies along the desk top; otherwise elbows out and back
+      const hint = desk
+        ? new T.Vector3(0, -2.6, 0).addScaledVector(right, sideSign * 0.30).addScaledVector(fwd, -0.10).normalize()
+        : right.clone().multiplyScalar(sideSign * 1.4).addScaledVector(fwd, -0.05).normalize();
       let ax = new T.Vector3().crossVectors(dir, hint); if (ax.lengthSq() < 1e-6) ax.set(0, 0, 1); ax.normalize();
       const perp = new T.Vector3().crossVectors(ax, dir).normalize();
       if (perp.dot(hint) < 0) perp.negate();
@@ -404,9 +462,14 @@
         const qi = hr.q.clone().invert();
         const fW0 = hr.fingers || new T.Vector3(0, -1, 0);
         const fL = fW0.clone().applyQuaternion(qi).normalize();
-        const nL = hr.palm.clone().applyQuaternion(qi).normalize();
-        const fW = fwd.clone().setY(-0.10).normalize();
-        const nW = new T.Vector3(0, (s2 === 'L') ? -1 : 1, 0);   // hand bones are mirrored: palm-down needs opposite normals per side
+        const nL = (hr.palmN || hr.palm).clone().applyQuaternion(qi).normalize();
+        const thDir = caB.clone().sub(thB); thDir.y = 0;
+        if (thDir.lengthSq() < 1e-6) thDir.copy(fwd); thDir.normalize();
+        const dirH = desk ? fwd.clone().setY(0).normalize() : thDir;
+        const foreDir = wr2.clone().sub(elbow).normalize();
+        const fW = foreDir.clone().lerp(dirH, desk ? 0.72 : 0.60).normalize();
+        fW.y = desk ? -0.06 : Math.min(fW.y, -0.12); fW.normalize();
+        const nW = new T.Vector3(0, -1, 0);   // palm down in world, both sides; the palm axis itself is measured per model
         const nLn = nL.clone().normalize();
         const fLn = fL.clone().addScaledVector(nLn, -fL.dot(nLn)).normalize();
         const nWn = nW.clone().normalize();
@@ -421,22 +484,24 @@
       // relaxed resting hand: progressive curl toward the palm, fingers brought together, thumb along the thigh
       if (g.fingerChains && g.fingerChains[s2] && handF && g.seatW > 0.001) {
         const aK = new T.Vector3().crossVectors(handF, palmDown).normalize();
+        const handPos = hd.getWorldPosition(new T.Vector3());
+        const w = g.seatW;
         g.fingerChains[s2].forEach(ch => {
           const p0 = ch.b[0].getWorldPosition(new T.Vector3());
           const pT = ch.b[ch.b.length - 1].getWorldPosition(new T.Vector3());
-          const v = pT.sub(p0);
-          const axis = ch.thumb ? new T.Vector3().crossVectors(v.clone().normalize(), palmDown).normalize() : aK.clone();
-          const lat = v.dot(aK), fw = v.dot(handF);
-          const phi = ch.thumb ? 0 : clamp(Math.atan2(lat, Math.abs(fw) + 1e-4), -0.5, 0.5);
+          const axis = ch.thumb ? new T.Vector3().crossVectors(pT.sub(p0).normalize(), palmDown).normalize() : aK.clone();
+          const o = p0.clone().sub(handPos).dot(aK);
+          const phi = ch.thumb ? 0 : clamp(Math.atan2(o, 0.085) * 0.55, -0.45, 0.45) * w;
+          // M14's idle clip holds the fingers closed; the desk pose keeps only a light curl
           ch.b.forEach((bone, j) => {
             const pq = bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
-            const q = new T.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(pq).normalize(), ch.theta[j] * g.seatW);
-            if (j === 0 && phi) q.premultiply(new T.Quaternion().setFromAxisAngle(palmDown.clone().applyQuaternion(pq).normalize(), phi * g.seatW));
+            const q = new T.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(pq).normalize(), ch.theta[j] * w * (desk ? 0.35 : 1));
+            if (j === 0 && phi) q.premultiply(new T.Quaternion().setFromAxisAngle(palmDown.clone().applyQuaternion(pq).normalize(), phi));
             bone.quaternion.copy(q.multiply(ch.q0[j]));
             bone.updateMatrixWorld(true);
           });
         });
-        if (g.handDrop && g.handDrop[s2] === undefined && g.seatW > 0.99 && A.sk && A.sk.skeleton) {
+        if (g.handDrop && g.seatW > 0.99 && A.sk && A.sk.skeleton) {
           A.root.updateMatrixWorld(true);
           const hb = hd.getWorldPosition(new T.Vector3());
           const skel = A.sk.skeleton.bones;
@@ -453,10 +518,25 @@
               if (bi === tIdx) fab = Math.max(fab, v.y);
             }
           }
-          if (fab > -1e8 && low < 1e8) {
-            g.handDrop[s2] = clamp((fab + 0.004) - low, -0.018, 0.006);
-            console.log('HANDDROP', s2, +g.handDrop[s2].toFixed(4), 'fab', +fab.toFixed(3), 'low', +low.toFixed(3));
+          const hIdx = skel.findIndex(b => b.name === 'Bip01_' + s2 + '_Hand');
+          if (hIdx >= 0) {
+            let hMin = 1e9;
+            for (let i = 0; i < pos.count; i++) {
+              let best = 0, bi = -1;
+              for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > best) { best = w; bi = si.getComponent(i, k); } }
+              if (bi !== hIdx) continue;
+              v.fromBufferAttribute(pos, i); A.sk.applyBoneTransform(i, v); A.sk.localToWorld(v);
+              if (v.y < hMin) hMin = v.y;
+            }
+            if (hMin < 1e8) {
+              g.palmOff = g.palmOff || {};
+              g.palmOff[s2] = hb.y - hMin;
+              if (A.key === 'teacher' && palmOffRef === null) palmOffRef = g.palmOff[s2];
+              if (!g.poLogged) { g.poLogged = {}; }
+              if (!g.poLogged[s2]) { g.poLogged[s2] = 1; console.log('PALMOFF', A.key, s2, +g.palmOff[s2].toFixed(3), 'ref', palmOffRef === null ? -1 : +palmOffRef.toFixed(3)); }
+            }
           }
+          if (fab > -1e8 && low < 1e8) { g.handDrop[s2] = 0; }
         }
       }
     });
