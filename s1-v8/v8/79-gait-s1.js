@@ -73,6 +73,22 @@
       g.qFlat[s] = bodyQ.clone().invert().multiply(ft.getWorldQuaternion(QT()));
       const fp = ft.getWorldPosition(V3());
       g.feet[s] = { planted: fp.clone(), pos: fp.clone(), state: 'plant', u: 0, from: fp.clone(), to: fp.clone() };
+      const hdB = B['Bip01_' + s + '_Hand'];
+      if (hdB) {
+        const rt = new T.Vector3(1, 0, 0).applyQuaternion(bodyQ).normalize();
+        g.handRest = g.handRest || {};
+        g.handRest[s] = { q: hdB.getWorldQuaternion(QT()).clone(), palm: rt.clone() };
+        const fb = Object.keys(B).filter(n => new RegExp('Bip01_' + s + '_(Finger|Thumb)').test(n));
+        g.fingerRest = g.fingerRest || {};
+        g.fingerRest[s] = fb.map(n => ({ b: B[n], q: B[n].quaternion.clone() }));
+        const fOnly = Object.keys(B).filter(n => new RegExp('Bip01_' + s + '_Finger').test(n));
+        if (fOnly.length) {
+          const acc = new T.Vector3();
+          fOnly.forEach(n => acc.add(B[n].getWorldPosition(V3())));
+          acc.multiplyScalar(1 / fOnly.length).sub(hdB.getWorldPosition(V3()));
+          if (acc.lengthSq() > 1e-8) g.handRest[s].fingers = acc.normalize();
+        }
+      }
     });
     // lowest vertex of the skinned mesh in this pose -> sole offset under the ankle
     let minY = 1e9;
@@ -86,6 +102,27 @@
       const v = V3(), pos = A.sk.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); A.sk.localToWorld(v); if (v.y < 0.26) g.footVerts.push(i); }
     }
+    // thigh radius (top of the thigh above the bone), measured once on the clean standing pose
+    ['L', 'R'].forEach(s2 => {
+      const th = B['Bip01_' + s2 + '_Thigh'], ca = B['Bip01_' + s2 + '_Calf'];
+      const a0 = th.getWorldPosition(V3()).clone(), a1 = ca.getWorldPosition(V3()).clone();
+      const ax = a1.clone().sub(a0), L = ax.length(); ax.normalize();
+      const handP = B['Bip01_' + s2 + '_Hand'].getWorldPosition(V3()).clone();
+      let r = 0;
+      if (A.sk) {
+        const v = V3(), pos = A.sk.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i); A.sk.applyBoneTransform(i, v); A.sk.localToWorld(v);
+          if (handP.distanceTo(v) < 0.18) continue;
+          const rel = v.clone().sub(a0); const t = rel.dot(ax);
+          if (t < L * 0.25 || t > L * 0.75) continue;
+          const perp = rel.clone().sub(ax.clone().multiplyScalar(t)).length();
+          if (perp < 0.14 && perp > r) r = perp;
+        }
+      }
+      g.thighR = g.thighR || {};
+      g.thighR[s2] = (r > 0.03) ? r : 0.08;
+    });
     const ankleY = B['Bip01_L_Foot'].getWorldPosition(V3()).y;
     g.sole = isFinite(minY) ? (ankleY - minY) : 0.118;   // ankle height above the sole
     g.ankleH = g.sole;
@@ -325,8 +362,13 @@
       const sh = ua.getWorldPosition(V3());
       const sideSign = (s2 === 'L') ? -1 : 1;   // +right axis is the body's right; the L hand lies toward -right
       // wrist target: on top of the thigh, a little forward of the hip
-      const wrist = new T.Vector3().copy(pelV).setY(pelV.y + 0.055)
-        .addScaledVector(fwd, 0.27).addScaledVector(right, sideSign * 0.13);
+      const thY = B['Bip01_' + s2 + '_Thigh'].getWorldPosition(new T.Vector3()).y;
+      const surf = thY + 0.078;   // trouser surface above the thigh bone, measured on both models
+      // wrist sits above the thigh's own axis at mid-thigh, so the hand lands on the trouser surface
+      const thB = B['Bip01_' + s2 + '_Thigh'].getWorldPosition(new T.Vector3());
+      const caB = B['Bip01_' + s2 + '_Calf'].getWorldPosition(new T.Vector3());
+      const thMid = thB.clone().lerp(caB, 0.42);
+      const wrist = new T.Vector3(thMid.x, surf + 0.020, thMid.z);
       const l1 = g.L[s2].armUp, l2 = g.L[s2].armLo;
       const d = sh.distanceTo(wrist);
       const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.006);
@@ -342,6 +384,23 @@
       const wr2 = sh.clone().addScaledVector(dir, dc);
       aim(A, ua, fa, upDir);
       aim(A, fa, hd, wr2.clone().sub(elbow).normalize());
+      const hr = g.handRest && g.handRest[s2];
+      if (hr) {
+        const qi = hr.q.clone().invert();
+        const fW0 = hr.fingers || new T.Vector3(0, -1, 0);
+        const fL = fW0.clone().applyQuaternion(qi).normalize();
+        const nL = hr.palm.clone().applyQuaternion(qi).normalize();
+        const fW = fwd.clone().setY(-0.10).normalize();
+        const nW = new T.Vector3(0, (s2 === 'L') ? -1 : 1, 0);   // hand bones are mirrored: palm-down needs opposite normals per side
+        const nLn = nL.clone().normalize();
+        const fLn = fL.clone().addScaledVector(nLn, -fL.dot(nLn)).normalize();
+        const nWn = nW.clone().normalize();
+        const fWn = fW.clone().addScaledVector(nWn, -fW.dot(nWn)).normalize();
+        const A4 = new T.Matrix4().makeBasis(fLn, nLn, new T.Vector3().crossVectors(fLn, nLn));
+        const B4 = new T.Matrix4().makeBasis(fWn, nWn, new T.Vector3().crossVectors(fWn, nWn));
+        setWorldQuat(hd, new T.Quaternion().setFromRotationMatrix(B4.multiply(A4.transpose())));
+      }
+      if (g.fingerRest && g.fingerRest[s2]) g.fingerRest[s2].forEach(f => { f.b.quaternion.copy(f.q).slerp(QT(), 0.6 * g.seatW); f.b.updateMatrixWorld(true); });
       const solved = [ua.quaternion.clone(), fa.quaternion.clone(), hd.quaternion.clone()];
       [ua, fa, hd].forEach((b, i) => { b.quaternion.copy(saved[i].clone().slerp(solved[i], g.seatW)); b.updateMatrixWorld(true); });
     });
