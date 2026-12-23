@@ -313,11 +313,7 @@ const Classroom = (function () {
     state.people.teacher = person(root, { pos: POS.teacher, rotY: 150, shirt: '#cfd9e6', pants: '#33363d', tie: '#7a1f1f', mustache: true, skin: '#c99a74', mood: 'talk' });
     state.people.supervisor = person(root, { pos: POS.supervisor, rotY: 110, seated: true, shirt: '#ffffff', jacket: '#4a4f57', pants: '#3c4048', tie: '#1d3557', glasses: true, hair: '#6e6e6e', skin: '#c19470', mood: 'idle' });
     { const ch = E(root, 'a-entity', { position: P(POS.supervisor), rotation: '0 110 0' });
-      box(ch, [0, 0.45, 0.08], [0.45, 0.05, 0.45], '#7b3b2a'); box(ch, [0, 0.72, 0.3], [0.45, 0.5, 0.05], '#7b3b2a'); box(ch, [0, 0.22, 0.08], [0.05, 0.4, 0.05], '#555');
-      // small desk for the supervisor, same family as the lab stations (top 0.74, 0.05 thick, grey legs, wooden panel)
-      box(ch, [0, 0.74, -0.65], [1.05, 0.05, 0.62], '#b78a55');
-      [-0.5, 0.5].forEach(dx => box(ch, [dx, 0.37, -0.65], [0.05, 0.74, 0.58], '#8a8f95'));
-      box(ch, [0, 0.5, -0.94], [1.0, 0.5, 0.02], '#9c7448'); }
+      box(ch, [0, 0.45, 0.08], [0.45, 0.05, 0.45], '#7b3b2a'); box(ch, [0, 0.72, 0.3], [0.45, 0.5, 0.05], '#7b3b2a'); box(ch, [0, 0.22, 0.08], [0.05, 0.4, 0.05], '#555'); }
 
     // teacher's chair at the seat spot used by scene 3 (there was none, so he sat on empty floor)
     { const tc = E(root, 'a-entity', { position: '0 0 3.45', rotation: '0 180 0' });
