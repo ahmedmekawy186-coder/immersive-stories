@@ -177,7 +177,9 @@
         const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
         const pos = new T.Vector3(); A.el.object3D.getWorldPosition(pos);
         try {
-          if (seated) window.RBGait.seated(A, dt, { pos, fwd, right, seat: A.c.seat });
+          // a model that ships its own sit clip keeps the clip pose; only the seat placement is ours
+          if (seated && A.key === 'supervisor' && window.RBGait.placeSeated) window.RBGait.placeSeated(A, dt, { pos, fwd, right, seat: A.c.seat });
+          else if (seated) window.RBGait.seated(A, dt, { pos, fwd, right, seat: A.c.seat });
           else window.RBGait.update(A, dt, { speed: A.spd || 0, pos, fwd, right });
         } catch (e) { console.warn('gait', e); }
       }
