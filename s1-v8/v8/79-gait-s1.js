@@ -81,6 +81,16 @@
         const fb = Object.keys(B).filter(n => new RegExp('Bip01_' + s + '_(Finger|Thumb)').test(n));
         g.fingerRest = g.fingerRest || {};
         g.fingerRest[s] = fb.map(n => ({ b: B[n], q: B[n].quaternion.clone() }));
+        const chains = [];
+        for (let k = 0; k <= 4; k++) {
+          const nm = ['Bip01_' + s + '_Finger' + k, 'Bip01_' + s + '_Finger' + k + '1', 'Bip01_' + s + '_Finger' + k + '2'].filter(n => B[n]);
+          if (!nm.length) continue;
+          chains.push({ thumb: k === 0, b: nm.map(n => B[n]), q0: nm.map(n => B[n].quaternion.clone()),
+            theta: (k === 0 ? [0.10, 0.16, 0.12] : [0.26, 0.40, 0.20]) });
+        }
+        g.fingerChains = g.fingerChains || {};
+        g.fingerChains[s] = chains;
+        g.handDrop = g.handDrop || {}; g.handDrop[s] = undefined;
         const fOnly = Object.keys(B).filter(n => new RegExp('Bip01_' + s + '_Finger').test(n));
         if (fOnly.length) {
           const acc = new T.Vector3();
@@ -363,12 +373,15 @@
       const sideSign = (s2 === 'L') ? -1 : 1;   // +right axis is the body's right; the L hand lies toward -right
       // wrist target: on top of the thigh, a little forward of the hip
       const thY = B['Bip01_' + s2 + '_Thigh'].getWorldPosition(new T.Vector3()).y;
-      const surf = thY + 0.078;   // trouser surface above the thigh bone, measured on both models
+      const surf = thY + 0.078;   // trouser surface above the thigh bone (measured on both models)
       // wrist sits above the thigh's own axis at mid-thigh, so the hand lands on the trouser surface
       const thB = B['Bip01_' + s2 + '_Thigh'].getWorldPosition(new T.Vector3());
       const caB = B['Bip01_' + s2 + '_Calf'].getWorldPosition(new T.Vector3());
       const thMid = thB.clone().lerp(caB, 0.42);
-      const wrist = new T.Vector3(thMid.x, surf + 0.020, thMid.z);
+      const outW = new T.Vector3(thMid.x - pelV.x, 0, thMid.z - pelV.z);
+      if (outW.lengthSq() > 1e-6) thMid.add(outW.normalize().multiplyScalar(0.014));
+      const drop = (g.handDrop && g.handDrop[s2]) || 0;
+      const wrist = new T.Vector3(thMid.x, surf + 0.018 + drop, thMid.z);
       const l1 = g.L[s2].armUp, l2 = g.L[s2].armLo;
       const d = sh.distanceTo(wrist);
       const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.006);
@@ -385,6 +398,8 @@
       aim(A, ua, fa, upDir);
       aim(A, fa, hd, wr2.clone().sub(elbow).normalize());
       const hr = g.handRest && g.handRest[s2];
+      const palmDown = new T.Vector3(0, -1, 0);
+      let handF = null;
       if (hr) {
         const qi = hr.q.clone().invert();
         const fW0 = hr.fingers || new T.Vector3(0, -1, 0);
@@ -399,10 +414,51 @@
         const A4 = new T.Matrix4().makeBasis(fLn, nLn, new T.Vector3().crossVectors(fLn, nLn));
         const B4 = new T.Matrix4().makeBasis(fWn, nWn, new T.Vector3().crossVectors(fWn, nWn));
         setWorldQuat(hd, new T.Quaternion().setFromRotationMatrix(B4.multiply(A4.transpose())));
+        handF = fWn.clone();
       }
-      if (g.fingerRest && g.fingerRest[s2]) g.fingerRest[s2].forEach(f => { f.b.quaternion.copy(f.q).slerp(QT(), 0.6 * g.seatW); f.b.updateMatrixWorld(true); });
       const solved = [ua.quaternion.clone(), fa.quaternion.clone(), hd.quaternion.clone()];
       [ua, fa, hd].forEach((b, i) => { b.quaternion.copy(saved[i].clone().slerp(solved[i], g.seatW)); b.updateMatrixWorld(true); });
+      // relaxed resting hand: progressive curl toward the palm, fingers brought together, thumb along the thigh
+      if (g.fingerChains && g.fingerChains[s2] && handF && g.seatW > 0.001) {
+        const aK = new T.Vector3().crossVectors(handF, palmDown).normalize();
+        g.fingerChains[s2].forEach(ch => {
+          const p0 = ch.b[0].getWorldPosition(new T.Vector3());
+          const pT = ch.b[ch.b.length - 1].getWorldPosition(new T.Vector3());
+          const v = pT.sub(p0);
+          const axis = ch.thumb ? new T.Vector3().crossVectors(v.clone().normalize(), palmDown).normalize() : aK.clone();
+          const lat = v.dot(aK), fw = v.dot(handF);
+          const phi = ch.thumb ? 0 : clamp(Math.atan2(lat, Math.abs(fw) + 1e-4), -0.5, 0.5);
+          ch.b.forEach((bone, j) => {
+            const pq = bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
+            const q = new T.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(pq).normalize(), ch.theta[j] * g.seatW);
+            if (j === 0 && phi) q.premultiply(new T.Quaternion().setFromAxisAngle(palmDown.clone().applyQuaternion(pq).normalize(), phi * g.seatW));
+            bone.quaternion.copy(q.multiply(ch.q0[j]));
+            bone.updateMatrixWorld(true);
+          });
+        });
+        if (g.handDrop && g.handDrop[s2] === undefined && g.seatW > 0.99 && A.sk && A.sk.skeleton) {
+          A.root.updateMatrixWorld(true);
+          const hb = hd.getWorldPosition(new T.Vector3());
+          const skel = A.sk.skeleton.bones;
+          const tIdx = skel.findIndex(b => b.name === 'Bip01_' + s2 + '_Thigh');
+          const geo = A.sk.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+          const v = V3();
+          let fab = -1e9, low = 1e9;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i); A.sk.applyBoneTransform(i, v); A.sk.localToWorld(v);
+            if (hb.distanceTo(v) < 0.075) low = Math.min(low, v.y);
+            if (Math.abs(v.x - hb.x) < 0.045 && Math.abs(v.z - hb.z) < 0.045 && v.y < hb.y && v.y > hb.y - 0.12) {
+              let best = 0, bi = -1;
+              for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > best) { best = w; bi = si.getComponent(i, k); } }
+              if (bi === tIdx) fab = Math.max(fab, v.y);
+            }
+          }
+          if (fab > -1e8 && low < 1e8) {
+            g.handDrop[s2] = clamp((fab + 0.004) - low, -0.018, 0.006);
+            console.log('HANDDROP', s2, +g.handDrop[s2].toFixed(4), 'fab', +fab.toFixed(3), 'low', +low.toFixed(3));
+          }
+        }
+      }
     });
     A.root.updateMatrixWorld(true);
   }
