@@ -541,6 +541,32 @@
     A.root.updateMatrixWorld(true);
   }
 
+  /* seat placement only: hips on the seat centre, no bone posing.
+     used when a model's own sit clip drives the body, so the clip's pose is left alone. */
+  function placeSeated(A, dt, opts) {
+    const g = A.gait; if (!g || !A.bones.Bip01_L_Thigh) return;
+    const c = g.cfg, B = A.bones;
+    const seat = opts.seat || null;
+    const seatTop = (seat && seat.top != null) ? seat.top : 0.475;
+    const pelTarget = seatTop + c.seatHip;
+    A.root.updateMatrixWorld(true);
+    const pelV = B['Bip01_Pelvis'].getWorldPosition(V3());
+    const dy = pelTarget - pelV.y;
+    if (Math.abs(dy) > 0.0015) { A.root.position.y += dy; A.root.updateMatrixWorld(true); }
+    if (seat && seat.x != null) {
+      const ex = seat.x - pelV.x, ez = seat.z - pelV.z, dist = Math.hypot(ex, ez);
+      if (dist > 0.004) {
+        const bodyQ = A.el.object3D.getWorldQuaternion(QT());
+        const d = new T.Vector3(ex, 0, ez).applyQuaternion(bodyQ.clone().invert());
+        A.root.position.x += d.x; A.root.position.z += d.z;
+        A.root.updateMatrixWorld(true);
+      }
+    }
+    // the clip's legs are a touch shorter than this chair needs: settle him until the soles touch the floor
+    const sy = soleY(A);
+    if (sy !== null && Math.abs(sy) > 0.002) { A.root.position.y -= sy; A.root.updateMatrixWorld(true); }
+  }
+
   /* lowest shoe vertex in world space, for measurement */
   function soleY(A) {
     const g = A.gait; if (!g || !g.footVerts || !A.sk) return null;
@@ -550,5 +576,5 @@
     return minY;
   }
 
-  window.RBGait = { attach, update, seated, groundClamp, soleY, DEF };
+  window.RBGait = { attach, update, seated, placeSeated, groundClamp, soleY, DEF };
 })();
