@@ -418,7 +418,7 @@
       const saved = [ua.quaternion.clone(), fa.quaternion.clone(), hd.quaternion.clone()];
       const sh = ua.getWorldPosition(V3());
       const sideSign = (s2 === 'L') ? -1 : 1;   // +right axis is the body's right; the L hand lies toward -right
-      const desk = (A.key === 'supervisor');    // Sami sits at a desk: forearms rest on its edge
+      const lap = (A.key === 'supervisor');     // Sami rests his hands in his lap, below the desk line
       // wrist target: on top of the thigh, a little forward of the hip
       const thY = B['Bip01_' + s2 + '_Thigh'].getWorldPosition(new T.Vector3()).y;
       const surf = thY + 0.078;   // trouser surface above the thigh bone (measured on both models)
@@ -433,18 +433,16 @@
       const myOff = (g.palmOff && g.palmOff[s2]) || 0;
       const corr = (A.key !== 'teacher' && palmOffRef !== null && myOff > palmOffRef) ? -(myOff - palmOffRef) : 0;
       let wrist = new T.Vector3(thMid.x, surf + pThick - 0.014 + corr + drop, thMid.z);
-      if (desk) {
-        wrist = pelV.clone().addScaledVector(fwd, 0.355).addScaledVector(right, sideSign * 0.175);
-        wrist.y = 0.818;
+      if (lap) {
+        // forearms down at the sides, hands low in the lap between the thighs
+        wrist = pelV.clone().addScaledVector(fwd, 0.205).addScaledVector(right, sideSign * 0.095);
+        wrist.y = 0.618;
       }
       const l1 = g.L[s2].armUp, l2 = g.L[s2].armLo;
       const d = sh.distanceTo(wrist);
       const dc = clamp(d, Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.006);
       const dir = wrist.clone().sub(sh).normalize();
-      // desk pose: the elbow drops so the forearm lies along the desk top; otherwise elbows out and back
-      const hint = desk
-        ? new T.Vector3(0, -2.6, 0).addScaledVector(right, sideSign * 0.30).addScaledVector(fwd, -0.10).normalize()
-        : right.clone().multiplyScalar(sideSign * 1.4).addScaledVector(fwd, -0.05).normalize();
+      const hint = right.clone().multiplyScalar(sideSign * 1.4).addScaledVector(fwd, -0.05).normalize();
       let ax = new T.Vector3().crossVectors(dir, hint); if (ax.lengthSq() < 1e-6) ax.set(0, 0, 1); ax.normalize();
       const perp = new T.Vector3().crossVectors(ax, dir).normalize();
       if (perp.dot(hint) < 0) perp.negate();
@@ -465,10 +463,10 @@
         const nL = (hr.palmN || hr.palm).clone().applyQuaternion(qi).normalize();
         const thDir = caB.clone().sub(thB); thDir.y = 0;
         if (thDir.lengthSq() < 1e-6) thDir.copy(fwd); thDir.normalize();
-        const dirH = desk ? fwd.clone().setY(0).normalize() : thDir;
+        const dirH = thDir;
         const foreDir = wr2.clone().sub(elbow).normalize();
-        const fW = foreDir.clone().lerp(dirH, desk ? 0.72 : 0.60).normalize();
-        fW.y = desk ? -0.06 : Math.min(fW.y, -0.12); fW.normalize();
+        const fW = foreDir.clone().lerp(dirH, 0.60).normalize();
+        fW.y = Math.min(fW.y, -0.12); fW.normalize();
         const nW = new T.Vector3(0, -1, 0);   // palm down in world, both sides; the palm axis itself is measured per model
         const nLn = nL.clone().normalize();
         const fLn = fL.clone().addScaledVector(nLn, -fL.dot(nLn)).normalize();
@@ -495,7 +493,7 @@
           // M14's idle clip holds the fingers closed; the desk pose keeps only a light curl
           ch.b.forEach((bone, j) => {
             const pq = bone.parent.getWorldQuaternion(new T.Quaternion()).invert();
-            const q = new T.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(pq).normalize(), ch.theta[j] * w * (desk ? 0.35 : 1));
+            const q = new T.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(pq).normalize(), ch.theta[j] * w);
             if (j === 0 && phi) q.premultiply(new T.Quaternion().setFromAxisAngle(palmDown.clone().applyQuaternion(pq).normalize(), phi));
             bone.quaternion.copy(q.multiply(ch.q0[j]));
             bone.updateMatrixWorld(true);
