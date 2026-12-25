@@ -451,9 +451,9 @@ const Story = (function () {
       let drawing = false, pts = [], len = 0;
       const toBoard = e => { const r = sc.canvas.getBoundingClientRect(); V2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(V2, sc.camera); if (!ray.ray.intersectPlane(pl, hp)) return null;
         const u = (hp.x + 1.2) / 2.4, v = (1.6 + 0.675 - hp.y) / 1.35; if (u < 0 || u > 1 || v < 0 || v > 1) return null; return [u * B.W, v * B.H]; };
-      const down = e => { const p = toBoard(e); if (!p) return; drawing = true; pts = [p]; $('cam').setAttribute('look-controls', 'enabled', false); e.stopImmediatePropagation(); };
+      const down = e => { const p = toBoard(e); if (!p) return; drawing = true; window.__boardDrawing = true; pts = [p]; $('cam').setAttribute('look-controls', 'enabled', false); e.stopImmediatePropagation(); };
       const move = e => { if (!drawing) return; const p = toBoard(e); if (!p) return; const q = pts[pts.length - 1]; len += Math.hypot(p[0] - q[0], p[1] - q[1]); B.stroke([q, p], [0, 0], '#111'); pts.push(p); };
-      const up = () => { if (!drawing) return; drawing = false; $('cam').setAttribute('look-controls', 'enabled', true); if (len > 120) { cleanup(); res(); } };
+      const up = () => { if (!drawing) return; drawing = false; window.__boardDrawing = false; $('cam').setAttribute('look-controls', 'enabled', true); if (len > 120) { cleanup(); res(); } };
       const cleanup = () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); };
       window.addEventListener('pointerdown', down, true); window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true);
     });
