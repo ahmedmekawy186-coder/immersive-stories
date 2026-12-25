@@ -44,6 +44,9 @@ const Input = (function () {
     const camEl = document.getElementById('cam'), rigEl = document.getElementById('rig');
     const isTouch = () => (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
     if (!isTouch()) return;
+    document.body.classList.add('touch');
+    { const ctl = document.getElementById('controls');
+      if (ctl) ctl.textContent = 'اسحب بإصبعك لتدير رأسك  •  المس الجهاز أو الكابل لفحصه  •  عصا الحركة للمشي  •  المس الشاشة لتخطي الحوار'; }
     const THREE_ = window.THREE; let down = null, lastTap = 0;
     const lookObjs = () => { const lc = camEl.components['look-controls']; return lc && lc.yawObject ? { y: lc.yawObject, p: lc.pitchObject } : null; };
     const canvasEl = () => scene.canvas || document.querySelector('canvas');
@@ -69,7 +72,7 @@ const Input = (function () {
     window.addEventListener('pointermove', e => {
       if (!down || e.pointerId !== down.id) return;
       if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.moved = true;
-      if (down.moved) { const lo = lookObjs(); if (lo) {
+      if (down.moved && !window.__boardDrawing) { const lo = lookObjs(); if (lo) {
         const dx = e.clientX - down.lx, dy = e.clientY - down.ly; const k = 0.0042;
         lo.y.rotation.y += dx * k; lo.p.rotation.x = Math.max(-1.0, Math.min(1.0, lo.p.rotation.x + dy * k)); } }
       down.lx = e.clientX; down.ly = e.clientY;
@@ -82,10 +85,12 @@ const Input = (function () {
     window.addEventListener('pointercancel', () => { down = null; }, true);
     // joystick
     const j = document.createElement('div'); j.id = 'joy'; j.innerHTML = '<div id="joyk"></div>'; document.body.appendChild(j);
-    const st = document.createElement('style'); st.textContent = '#joy{position:fixed;left:16px;bottom:150px;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.4);z-index:35;touch-action:none;display:none}#joyk{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.55)}body.playing #joy{display:block}'; document.head.appendChild(st);
+    const st = document.createElement('style'); st.textContent = '#joy{position:fixed;left:16px;bottom:150px;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.4);z-index:35;touch-action:none;display:none}#joyk{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.55)}body.playing #joy{display:block}'
+      + 'body.touch #vol{height:40px;width:96px}body.touch #volwrap{padding:0 6px;min-height:48px}body.touch #tools button{min-height:48px;font-size:17px}body.touch #controls{font-size:13px}body.touch #choices .choice{padding:16px 18px}body.touch #sim .win button{padding:18px}';
+    document.head.appendChild(st);
     let jv = { x: 0, y: 0 }, jid = null;
     const jset = e => { const r = j.getBoundingClientRect(); let x = (e.clientX - r.left - 56) / 44, y = (e.clientY - r.top - 56) / 44; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } jv = { x, y }; const k = document.getElementById('joyk'); k.style.left = (34 + x * 34) + 'px'; k.style.top = (34 + y * 34) + 'px'; };
-    j.addEventListener('pointerdown', e => { jid = e.pointerId; j.setPointerCapture(jid); jset(e); e.stopPropagation(); });
+    j.addEventListener('pointerdown', e => { jid = e.pointerId; try { j.setPointerCapture(jid); } catch (err) { /* pointer already gone */ } jset(e); e.stopPropagation(); });
     j.addEventListener('pointermove', e => { if (e.pointerId === jid) jset(e); });
     const jend = e => { if (e.pointerId !== jid) return; jid = null; jv = { x: 0, y: 0 }; const k = document.getElementById('joyk'); k.style.left = '34px'; k.style.top = '34px'; };
     j.addEventListener('pointerup', jend); j.addEventListener('pointercancel', jend);
