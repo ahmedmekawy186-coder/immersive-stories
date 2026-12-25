@@ -68,7 +68,11 @@
       this.onPinch = () => {
         const c = el.components['hand-tracking-controls']; if (!c || !c.indexTipPosition || !c.wristObject3D) return;
         const tip = c.indexTipPosition.clone(), wr = new (T().Vector3)(); c.wristObject3D.getWorldPosition(wr);
-        const dir = tip.clone().sub(wr); if (panelClick(wr, dir)) return; activate(pick(el.sceneEl, wr, dir), 'xr-hand');
+        const dir = tip.clone().sub(wr);
+        // a 3D target the hand points at wins over the panel; the panel only takes a pinch that hits nothing else
+        const tgt = pick(el.sceneEl, wr, dir);
+        if (tgt) { activate(tgt, 'xr-hand'); return; }
+        if (panelClick(wr, dir)) return;
       };
       el.addEventListener('pinchstarted', this.onPinch);
     },
