@@ -20,6 +20,7 @@ const Input = (function () {
     /* Low level: mouse + keyboard (A-Frame cursor with rayOrigin: mouse). Touch taps also arrive here as clicks. */
     desktop(scene) {
       scene.addEventListener('click', e => {
+        if (window.__touchActAt && performance.now() - window.__touchActAt < 500) return;   // the touch adapter already handled this tap
         const el = e.target; const t = el && el.dataset && el.dataset.target;
         if (t) dispatch({ type: 'activate', target: t, source: 'mouse' });
       });
@@ -79,8 +80,8 @@ const Input = (function () {
     }, true);
     window.addEventListener('pointerup', e => {
       if (!down || e.pointerId !== down.id) return; const d = down; down = null;
-      if (d.moved || performance.now() - d.t > 700) return;
-      const el = pick(e.clientX, e.clientY); if (el) { lastTap = performance.now(); dispatch({ type: 'activate', target: el.dataset.target, source: 'touch' }); }
+      if (d.moved || performance.now() - d.t > 2500) return;   // a slow, deliberate finger press is still a tap
+      const el = pick(e.clientX, e.clientY); if (el) { lastTap = performance.now(); window.__touchActAt = lastTap; dispatch({ type: 'activate', target: el.dataset.target, source: 'touch' }); }
     }, true);
     window.addEventListener('pointercancel', () => { down = null; }, true);
     // joystick
