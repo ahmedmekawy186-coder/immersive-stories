@@ -34,7 +34,7 @@ button.alt { margin-top: 10px; width: 100%; padding: 10px; font: inherit; font-s
 #objective small { display: block; color: #ffd479; font-size: 12px; }
 #hint { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.65); padding: 6px 16px; border-radius: 999px; font-size: 16px; opacity: 0; transition: opacity .2s; }
 #hint.show { opacity: 1; }
-#subtitle { position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%); width: min(860px, 92vw); box-sizing: border-box; padding: 12px 22px; border-radius: 14px; background: rgba(5,10,22,.82); font-size: 20px; line-height: 1.8; text-align: center; opacity: 0; transition: opacity .35s; }
+#subtitle { position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%); width: min(860px, 92vw); box-sizing: border-box; padding: 12px 22px; border-radius: 14px; background: rgba(5,10,22,.82); font-size: 20px; line-height: 1.8; text-align: center; opacity: 0; transition: opacity .35s; }
 #subtitle.show { opacity: 1; }
 #subtitle.narration { font-style: normal; color: #d6e6ff; border: 1px dashed rgba(160,190,230,.5); }
 #subtitle.dialogue { border: 1px solid rgba(255,212,121,.6); }
@@ -45,7 +45,7 @@ button.alt { margin-top: 10px; width: 100%; padding: 10px; font: inherit; font-s
 #choices-prompt { font-size: 19px; margin-bottom: 12px; color: #ffd479; line-height: 1.7; }
 .choice { display: block; width: 100%; margin-top: 10px; padding: 12px 16px; font: inherit; font-size: 18px; text-align: right; color: #fff; background: #17315f; border: 1px solid #4a6aa0; border-radius: 12px; cursor: pointer; }
 .choice:hover { background: #21427f; }
-#controls { position: absolute; bottom: 8px; right: 12px; font-size: 12px; color: #9fb4d4; opacity: .85; }
+#controls { position: absolute; bottom: 18px; right: 14px; font-size: 12px; line-height: 1.4; color: #9fb4d4; opacity: .85; }
 table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 th, td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.15); text-align: right; font-size: 16px; }
 th { color: #9fc0e8; font-weight: 400; width: 50%; }
@@ -61,7 +61,7 @@ th { color: #9fc0e8; font-weight: 400; width: 50%; }
 #tools button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(10,22,44,.7); color: #fff; cursor: pointer; }
 .card { max-height: 92vh; overflow: auto; }
 #intro { overflow-y: auto; }
-@media (max-width: 700px) { #subtitle { font-size: 16px; bottom: 12px; padding: 8px 12px; } #objective { font-size: 14px; top: 52px; max-width: 80vw; } .card { padding: 18px 18px; } .card h1 { font-size: 22px; } .card p { font-size: 15px; } #controls { display: none; } }
+@media (max-width: 700px) { #subtitle { font-size: 16px; bottom: 18px; padding: 8px 12px; } #objective { font-size: 14px; top: 52px; max-width: 80vw; } .card { padding: 18px 18px; } .card h1 { font-size: 22px; } .card p { font-size: 15px; } #controls { display: none; } }
 @media (max-height: 520px) { #intro,#end{align-items:flex-start;} .card{padding:10px 18px;margin:6px 0;} .card h1{font-size:19px;margin:0} .card h2{font-size:13px;margin:0 0 4px} .card p{margin:3px 0;font-size:13px;line-height:1.45} .badge{margin-bottom:4px} label{margin-top:6px} input{padding:6px 10px;font-size:16px} button.main{margin-top:8px;padding:8px;font-size:17px} button.alt{margin-top:6px;padding:6px} #sid-err{min-height:14px} #subtitle { font-size: 15px; bottom: 6px; line-height: 1.5; } #controls { display: none; } .card p { font-size: 14px; line-height: 1.6; } }
 body:not(.ready) #go { opacity: .5; pointer-events: none; }
 body[data-story="calibrate"] #subtitle { bottom: 22px !important; font-size: 13px !important; line-height: 1.4 !important; width: min(760px,78vw); padding: 5px 12px; }
