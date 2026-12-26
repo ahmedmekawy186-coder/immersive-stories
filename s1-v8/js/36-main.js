@@ -33,7 +33,7 @@
       Classroom.build(scene); Classroom.mergeStatic();
       Input.install(scene, CONFIG.level);
       window.addEventListener('hover-target', e => UI.hint(e.detail ? e.detail.label + '  (انقر أو اضغط E)' : ''));
-      document.getElementById('level-badge').textContent = ({ desktop: 'المستوى المنخفض: شاشة + فأرة + لوحة مفاتيح', touch: 'المستوى المتوسط: شاشة لمس (قيد التطوير)', vr: 'المستوى المرتفع: نظارة VR (قيد التطوير)' })[CONFIG.level];
+      document.getElementById('level-badge').textContent = ({ desktop: 'المستوى المنخفض: شاشة + فأرة + لوحة مفاتيح', touch: 'المستوى المتوسط: شاشة لمس', vr: 'المستوى المرتفع: نظارة VR (قيد التطوير)' })[CONFIG.level];
       document.body.classList.add('ready');
     };
     if (scene.hasLoaded) start(); else scene.addEventListener('loaded', start);
