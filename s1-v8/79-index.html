@@ -95,11 +95,12 @@ body[data-story="calibrate"] #controls { display: none; }
 #whiteout.on { opacity: 1; }
 
 @media (pointer:coarse), (max-width: 700px) {
- #tools { flex-wrap: nowrap; max-width: calc(100vw - 20px); overflow-x: auto; left: 10px; top: 8px; padding-bottom: 2px; }
+ #tools { flex-wrap: wrap; max-width: calc(100vw - 20px); overflow: visible; left: 10px; top: 8px; row-gap: 6px; padding-bottom: 2px; }
  #tools button { min-height: 44px; min-width: 44px; font-size: 14px; white-space: nowrap; flex: 0 0 auto; }
  #volwrap { flex: 0 0 auto; display:flex; align-items:center; min-height:44px; }
  #objective { top: 62px; right: 10px; max-width: calc(100vw - 20px); }
 }
+@media (max-width: 860px) { #objective { top: 112px; } }
 </style>
 <script src="lib/41-12-aframe-v1.8.0.min.js?v=6"></script>
 <script src="v8/76-config-s1.js?v=2"></script>
