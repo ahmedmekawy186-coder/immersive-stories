@@ -1,7 +1,8 @@
 /* إعدادات المشروع / Project settings */
 (function () {
   const q = new URLSearchParams(location.search);
-  const level = ['desktop', 'touch', 'vr'].includes(q.get('level')) ? q.get('level') : 'desktop';
+  const _isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+  const level = ['desktop', 'touch', 'vr'].includes(q.get('level')) ? q.get('level') : (_isTouch ? 'touch' : 'desktop');
   window.CONFIG = {
     // phones (incl. "Desktop site" mode, which hides the Android UA): play per-line mp3 files through a plain <audio> element
     mobile: q.get('files') !== '0',   // per-line mp3 files on every device
